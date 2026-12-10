@@ -1,0 +1,66 @@
+"""Shared helpers: layout wrapping, async work, file manager, name prompts."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
+from gi.repository import Adw, Gio, GLib, Gtk
+
+
+def wrap(widget: Gtk.Widget) -> Gtk.Box:
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    box.append(widget)
+    return box
+
+
+def run_async(work: Callable, done: Callable | None = None) -> None:
+    """Run work in a thread, then call done(result, error) on the main loop."""
+
+    def target() -> None:
+        try:
+            result, error = work(), None
+        except Exception as exc:
+            result, error = None, exc
+        if done is not None:
+            GLib.idle_add(done, result, error)
+
+    threading.Thread(target=target, daemon=True).start()
+
+
+def open_folder(window: Gtk.Window, path: Path) -> None:
+    """Open a directory in the system file manager."""
+    path.mkdir(parents=True, exist_ok=True)
+    Gtk.FileLauncher.new(Gio.File.new_for_path(str(path))).launch(window, None, None)
+
+
+def ask_name(
+    parent: Gtk.Widget,
+    heading: str,
+    body: str,
+    action: str,
+    validate: Callable[[str], bool],
+    on_accept: Callable[[str], None],
+) -> None:
+    """Show a name prompt with a validated suggested response."""
+    entry = Gtk.Entry(placeholder_text=heading, activates_default=True)
+    dialog = Adw.AlertDialog(heading=heading, body=body)
+    dialog.set_extra_child(entry)
+    dialog.add_response("cancel", "Cancel")
+    dialog.add_response("accept", action)
+    dialog.set_response_appearance("accept", Adw.ResponseAppearance.SUGGESTED)
+    dialog.set_default_response("accept")
+    dialog.set_close_response("cancel")
+    dialog.set_response_enabled("accept", False)
+    entry.connect(
+        "changed",
+        lambda *_: dialog.set_response_enabled("accept", validate(entry.get_text().strip())),
+    )
+
+    def on_response(_dialog, response: str) -> None:
+        if response == "accept":
+            on_accept(entry.get_text().strip())
+
+    dialog.connect("response", on_response)
+    dialog.present(parent)
