@@ -8,4 +8,12 @@ description: Core project rules for all AI assistants
 - **Never insert comments into the code.** Use docstrings instead.
 - **The code must be fully modular**, which means using an object-oriented design. Use `./modules` for it.
 - **Minimal code for solving problems.** The task is a single surgical fix, not a complete rewrite.
-- The repository should contain the minimum possible number of lines of code.
+- **Minimum LOC.** The repository should contain the minimum possible number of lines of code.
+- **Be brief.** Answer briefly and to the point.
+
+**Commit style:**
+- feat: feature
+- chore: routine
+- fix: error fix
+- doc: documentation
+also perf, refactor, test, build, ci, style
