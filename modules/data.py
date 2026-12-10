@@ -84,7 +84,6 @@ class MinecraftService:
         configured = cfg.get("minecraft_directory")
         return Path(configured) if configured else Path(mcl.utils.get_minecraft_directory())
 
-
     def directory_for(self, profile: str) -> Path:
         return self.root / profile
 
@@ -104,7 +103,6 @@ class MinecraftService:
         except OSError:
             return set()
         return {version["id"] for version in versions}
-
 
     def releases(self) -> list[str]:
         if self._releases is None:

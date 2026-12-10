@@ -170,7 +170,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.actions.set_busy(busy, with_progress)
         self.refresh_state()
 
-
     def new_profile(self) -> None:
         ask_name(
             self, "New profile", "Name of the directory that will hold this instance.", "Create",

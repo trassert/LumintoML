@@ -27,6 +27,7 @@ from modules.config import (
     ICON_REMOVE,
     LOADER_NAMES,
     LOADERS,
+    NICK_MAX_WIDTH,
     POPOVER_WIDTH,
     SPINNER_SIZE,
     VANILLA,
@@ -81,7 +82,7 @@ class AccountButton(Gtk.MenuButton):
         self.users = users
         self.add_css_class("flat")
         self.avatar = Adw.Avatar(size=AVATAR_HEADER, show_initials=True)
-        self.nick = Gtk.Label()
+        self.nick = Gtk.Label(max_width_chars=NICK_MAX_WIDTH, ellipsize=Pango.EllipsizeMode.END)
         child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         child.append(self.avatar)
         child.append(self.nick)

@@ -24,6 +24,7 @@ AVATAR_HEADER = 22
 AVATAR_ROW = 32
 POPOVER_WIDTH = 260
 SPINNER_SIZE = 16
+NICK_MAX_WIDTH = 12
 
 VANILLA = "vanilla"
 LOADERS: tuple[tuple[str, str], ...] = (
