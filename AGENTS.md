@@ -1,0 +1,11 @@
+---
+description: Core project rules for all AI assistants
+---
+
+**Critical rules in project:**
+- **Never use hard-coded values.** Always use `config.py/config`
+- **Never use os.path.** Use pathlib instead.
+- **Never insert comments into the code.** Use docstrings instead.
+- **The code must be fully modular**, which means using an object-oriented design. Use `./modules` for it.
+- **Minimal code for solving problems.** The task is a single surgical fix, not a complete rewrite.
+- The repository should contain the minimum possible number of lines of code.
