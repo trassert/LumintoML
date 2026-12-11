@@ -723,24 +723,35 @@ class ModpackDialog(_ModrinthSearchBase):
         self.box.insert_child_after(filters, self.search_entry)
 
         self.status_spinner = Adw.Spinner(
-            visible=False, width_request=20, height_request=20
+            visible=False,
+            width_request=config.cfg.layout.spinner_size,
+            height_request=config.cfg.layout.spinner_size,
         )
         self.status_label = Gtk.Label(
             label="", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
         )
         self.status_label.add_css_class("dim-label")
-        self.progress = Gtk.ProgressBar(visible=False, hexpand=True)
+        self.cancel_btn = Gtk.Button(label="Cancel", visible=False)
+        self.cancel_btn.add_css_class("flat")
+        self.cancel_btn.add_css_class("destructive-action")
+        self.cancel_btn.connect("clicked", self._on_cancel)
+        self.progress = Gtk.ProgressBar(visible=False)
+        self.progress.add_css_class("osd")
         self.progress_max = 1
+        row = Gtk.Box(spacing=8)
+        row.append(self.status_spinner)
+        row.append(self.status_label)
+        row.append(self.cancel_btn)
         status_box = Gtk.Box(
-            spacing=8,
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=6,
             margin_top=6,
             margin_start=6,
             margin_end=6,
             margin_bottom=6,
         )
-        status_box.append(self.status_spinner)
+        status_box.append(row)
         status_box.append(self.progress)
-        status_box.append(self.status_label)
         self.box.append(status_box)
 
         self._load_versions()
@@ -826,19 +837,22 @@ class ModpackDialog(_ModrinthSearchBase):
     def _install(
         self, project_id: str, project_title: str, icon_url: str | None = None
     ) -> None:
+        self._cancel = False
         self.status_spinner.set_visible(True)
         self.progress.set_visible(True)
         self.progress.set_fraction(0.0)
         self.progress_max = 1
+        self.cancel_btn.set_visible(True)
+        self.cancel_btn.set_sensitive(True)
         self.status_label.set_text(f"Installing {project_title}…")
         callback = {
-            "setStatus": lambda text: GLib.idle_add(
+            "setStatus": lambda text: self._report(
                 self.status_label.set_text, text
             ),
-            "setProgress": lambda value: GLib.idle_add(
+            "setProgress": lambda value: self._report(
                 self._set_progress, value
             ),
-            "setMax": lambda maximum: GLib.idle_add(
+            "setMax": lambda maximum: self._report(
                 self._set_progress_max, maximum
             ),
         }
@@ -848,6 +862,18 @@ class ModpackDialog(_ModrinthSearchBase):
             ),
             self._created,
         )
+
+    def _on_cancel(self, _button) -> None:
+        """Stop the install at the next progress event."""
+        self._cancel = True
+        self.cancel_btn.set_sensitive(False)
+        self.status_label.set_text("Cancelling…")
+
+    def _report(self, fn: Callable, *args) -> None:
+        """Schedule a UI update, aborting the install when cancelled."""
+        if self._cancel:
+            raise InterruptedError("Cancelled")
+        GLib.idle_add(fn, *args)
 
     def _set_progress(self, value: int) -> None:
         self.progress.set_fraction(value / self.progress_max)
@@ -920,8 +946,11 @@ class ModpackDialog(_ModrinthSearchBase):
     ) -> None:
         self.status_spinner.set_visible(False)
         self.progress.set_visible(False)
+        self.cancel_btn.set_visible(False)
         if error:
-            self.status_label.set_text(f"Error: {error}")
+            self.status_label.set_text(
+                "Install cancelled" if self._cancel else f"Error: {error}"
+            )
         elif result:
             profile_name, minecraft_version = result
             self.status_label.set_text("")
