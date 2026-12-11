@@ -1,0 +1,87 @@
+"""Modrinth API client for searching and downloading mods."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import requests
+
+from . import config
+
+
+class ModrinthError(Exception):
+    """Base exception for Modrinth service errors."""
+
+    def __init__(self, project_id: str) -> None:
+        super().__init__(f"No compatible version for {project_id}")
+
+
+class ModrinthService:
+    """Search and download mods from Modrinth."""
+
+    def __init__(self) -> None:
+        self.base = config.cfg.modrinth.api_url
+        self.session = requests.Session()
+        self.session.headers["User-Agent"] = config.cfg.modrinth.user_agent
+
+    def _request(
+        self, url: str, params: dict | None = None
+    ) -> requests.Response:
+        response = self.session.get(
+            url, params=params, timeout=config.cfg.modrinth.timeout
+        )
+        response.raise_for_status()
+        return response
+
+    def fetch(self, url: str) -> bytes:
+        """Download raw bytes over the shared keep-alive session."""
+        return self._request(url).content
+
+    def _get(self, path: str, params: dict | None = None) -> dict:
+        return self._request(f"{self.base}/{path}", params).json()
+
+    def search(
+        self, query: str, loader: str, version: str, offset: int = 0
+    ) -> dict:
+        """Search mods for a specific loader and Minecraft version with pagination."""
+        facets = [
+            ["project_type:mod"],
+            [f"categories:{loader}"],
+            [f"versions:{version}"],
+        ]
+        return self._get(
+            "search",
+            {
+                "query": query,
+                "facets": json.dumps(facets),
+                "limit": config.cfg.modrinth.search_limit,
+                "offset": offset,
+            },
+        )
+
+    def versions(
+        self, project_id: str, loader: str, version: str
+    ) -> list[dict]:
+        """Get versions of a project filtered by loader and game version."""
+        params = {
+            "loaders": json.dumps([loader]),
+            "game_versions": json.dumps([version]),
+        }
+        return self._get(f"project/{project_id}/version", params)
+
+    def download(
+        self, project_id: str, loader: str, game_version: str, directory: Path
+    ) -> Path:
+        """Download the latest compatible version's primary file."""
+        versions = self.versions(project_id, loader, game_version)
+        if not versions:
+            raise ModrinthError(project_id)
+        latest = versions[0]
+        file = next(
+            (f for f in latest["files"] if f["primary"]), latest["files"][0]
+        )
+        target = directory / file["filename"]
+        directory.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(self.fetch(file["url"]))
+        return target
