@@ -19,3 +19,18 @@ description: Core project rules for all AI assistants
 - fix: error fix
 - doc: documentation
 also perf, refactor, test, build, ci, style
+
+**Сonfig use example:**
+Do not do:
+```python
+SOME_MAGIC_VALUE = 10
+print(SOME_MAGIC_VALUE)
+```
+Do this instead:
+```yaml
+some_magic_value: 10
+```
+```python
+from . import config
+print(config.cfg.some_magic_value)
+```
