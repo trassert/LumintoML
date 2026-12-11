@@ -729,6 +729,8 @@ class ModpackDialog(_ModrinthSearchBase):
             label="", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
         )
         self.status_label.add_css_class("dim-label")
+        self.progress = Gtk.ProgressBar(visible=False, hexpand=True)
+        self.progress_max = 1
         status_box = Gtk.Box(
             spacing=8,
             margin_top=6,
@@ -737,6 +739,7 @@ class ModpackDialog(_ModrinthSearchBase):
             margin_bottom=6,
         )
         status_box.append(self.status_spinner)
+        status_box.append(self.progress)
         status_box.append(self.status_label)
         self.box.append(status_box)
 
@@ -824,14 +827,40 @@ class ModpackDialog(_ModrinthSearchBase):
         self, project_id: str, project_title: str, icon_url: str | None = None
     ) -> None:
         self.status_spinner.set_visible(True)
+        self.progress.set_visible(True)
+        self.progress.set_fraction(0.0)
+        self.progress_max = 1
         self.status_label.set_text(f"Installing {project_title}…")
+        callback = {
+            "setStatus": lambda text: GLib.idle_add(
+                self.status_label.set_text, text
+            ),
+            "setProgress": lambda value: GLib.idle_add(
+                self._set_progress, value
+            ),
+            "setMax": lambda maximum: GLib.idle_add(
+                self._set_progress_max, maximum
+            ),
+        }
         run_async(
-            lambda: self._create_profile(project_id, project_title, icon_url),
+            lambda: self._create_profile(
+                project_id, project_title, icon_url, callback
+            ),
             self._created,
         )
 
+    def _set_progress(self, value: int) -> None:
+        self.progress.set_fraction(value / self.progress_max)
+
+    def _set_progress_max(self, maximum: int) -> None:
+        self.progress_max = max(maximum, 1)
+
     def _create_profile(
-        self, project_id: str, project_title: str, icon_url: str | None
+        self,
+        project_id: str,
+        project_title: str,
+        icon_url: str | None,
+        callback: dict,
     ) -> tuple[str, str | None]:
         import minecraft_launcher_lib as mcl
 
@@ -857,7 +886,9 @@ class ModpackDialog(_ModrinthSearchBase):
         minecraft_version = None
         try:
             profile_dir = str(directory)
-            mcl.mrpack.install_mrpack(mrpack_path, profile_dir, profile_dir, {})
+            mcl.mrpack.install_mrpack(
+                mrpack_path, profile_dir, profile_dir, callback
+            )
 
             index = self.modrinth.read_modpack_index(mrpack_path)
             deps = index.get("dependencies", {})
@@ -888,6 +919,7 @@ class ModpackDialog(_ModrinthSearchBase):
         self, result: tuple[str, str | None] | None, error: Exception | None
     ) -> None:
         self.status_spinner.set_visible(False)
+        self.progress.set_visible(False)
         if error:
             self.status_label.set_text(f"Error: {error}")
         elif result:
