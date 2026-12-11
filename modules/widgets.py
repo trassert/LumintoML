@@ -826,15 +826,18 @@ class ModpackDialog(Adw.Window):
             install_btn.add_css_class("flat")
             install_btn.add_css_class("suggested-action")
             install_btn.connect(
-                "clicked", lambda _, pid=hit["project_id"]: self._install(pid)
+                "clicked",
+                lambda _, pid=hit["project_id"], title=hit["title"]: (
+                    self._install(pid, title)
+                ),
             )
             row.add_suffix(install_btn)
 
             self.list_box.append(row)
 
-    def _install(self, project_id: str) -> None:
+    def _install(self, project_id: str, project_title: str) -> None:
         self.status_spinner.set_visible(True)
-        self.status_label.set_text("Preparing…")
+        self.status_label.set_text(f"Installing {project_title}…")
         run_async(
             lambda: self._create_profile_from_modpack(project_id),
             self._created,
@@ -884,9 +887,15 @@ class ModpackDialog(Adw.Window):
             project_id, version_id, directory
         )
 
-        mc_dir = str(self.service.root)
-        modpack_dir = str(directory)
-        mcl.mrpack.install_mrpack(mrpack_path, mc_dir, modpack_dir, callback)
+        try:
+            mc_dir = str(self.service.root)
+            modpack_dir = str(directory)
+            mcl.mrpack.install_mrpack(
+                mrpack_path, mc_dir, modpack_dir, callback
+            )
+        finally:
+            if mrpack_path.exists():
+                mrpack_path.unlink()
 
         return profile_name
 
