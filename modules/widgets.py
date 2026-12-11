@@ -765,8 +765,11 @@ class ModpackDialog(_ModrinthSearchBase):
         self.version_row.set_model(Gtk.StringList.new(versions))
         self.version_row.set_sensitive(bool(versions))
         if versions:
-            self.version_row.set_selected(0)
-            self.version = versions[0]
+            if self.version in versions:
+                self.version_row.set_selected(versions.index(self.version))
+            else:
+                self.version_row.set_selected(0)
+                self.version = versions[0]
 
     def _fetch(self, offset: int):
         if not self.version:
