@@ -682,6 +682,8 @@ class ModpackDialog(_ModrinthSearchBase):
     ):
         super().__init__(parent, "Browse Modpacks", service)
         self.on_created = on_created
+        self._updating = False
+
         self.loader = config.cfg.loaders.list[1][0]
         self.version = "1.20.1"
 
@@ -742,6 +744,9 @@ class ModpackDialog(_ModrinthSearchBase):
         self._do_search()
 
     def _on_filter_changed(self, *_args) -> None:
+        """React to filter changes, ignoring programmatic version updates."""
+        if self._updating:
+            return
         loader_item = self.loader_row.get_selected_item()
         ver_item = self.version_row.get_selected_item()
         if loader_item:
@@ -750,8 +755,6 @@ class ModpackDialog(_ModrinthSearchBase):
             self.version = ver_item.get_string()
         self.offset = 0
         self._do_search()
-        # Reload versions only if loader actually changed significantly could be optimized further
-        # but keeping simple re-trigger for robustness
         if loader_item:
             self._load_versions()
 
@@ -762,7 +765,13 @@ class ModpackDialog(_ModrinthSearchBase):
         )
 
     def _versions_loaded(self, versions: list[str]) -> None:
-        self.version_row.set_model(Gtk.StringList.new(versions))
+        """Apply the version model without re-triggering the filter handler."""
+        self._updating = True
+        model = Gtk.StringList.new(versions)
+        self.version_row.set_model(model)
+        self.version_row.set_expression(
+            Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
+        )
         self.version_row.set_sensitive(bool(versions))
         if versions:
             if self.version in versions:
@@ -770,6 +779,7 @@ class ModpackDialog(_ModrinthSearchBase):
             else:
                 self.version_row.set_selected(0)
                 self.version = versions[0]
+        self._updating = False
 
     def _fetch(self, offset: int):
         if not self.version:
