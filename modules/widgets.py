@@ -180,9 +180,15 @@ class InstancePage(Gtk.Box):
         self.state_row.add_prefix(self.state_icon)
         self.state_row.add_suffix(self.state_label)
 
+        self.mods_row = Adw.ExpanderRow(title="Mods")
+        self.mods_row.set_icon_name(config.cfg.icons.mod)
+        self.mods_row.set_visible(False)
+        self._mod_rows: list[Adw.ActionRow] = []
+
         group = Adw.PreferencesGroup()
         group.add(self.version_row)
         group.add(self.state_row)
+        group.add(self.mods_row)
         self.append(self.switcher)
         self.append(group)
 
@@ -215,6 +221,26 @@ class InstancePage(Gtk.Box):
         if installed and not loading:
             self.state_label.add_css_class("success")
 
+
+
+    def set_mods(self, mods: list[tuple[str, bool]], on_toggle: Callable[[str], None]) -> None:
+        """Update installed mods list in the expander row."""
+        show = self.loader != config.cfg.loaders.vanilla
+        self.mods_row.set_visible(show)
+        if not show:
+            return
+        self.mods_row.set_subtitle(f"{len(mods)} installed" if mods else "No mods in mods folder")
+        for row in self._mod_rows:
+            self.mods_row.remove(row)
+        self._mod_rows.clear()
+        for filename, enabled in mods:
+            display_name = filename.removesuffix(config.cfg.files.disabled_ext).removesuffix(config.cfg.files.mod_ext)
+            row = Adw.ActionRow(title=display_name)
+            switch = Gtk.Switch(active=enabled, valign=Gtk.Align.CENTER)
+            switch.connect("state-set", lambda _sw, _state, fn=filename: (on_toggle(fn), False)[1])
+            row.add_suffix(switch)
+            self.mods_row.add_row(row)
+            self._mod_rows.append(row)
 
 class ActionBar(Gtk.Box):
     """Floating island: status, progress, folder and one primary action."""

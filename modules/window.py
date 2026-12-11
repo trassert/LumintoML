@@ -174,7 +174,9 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.title_widget.set_title(title)
         self.stack.set_visible_child_name("main" if profile else "empty")
         self.page.set_state(version, install_id, ready, loading=not self.page.version_row.get_sensitive())
+        self.page.set_mods(self.service.mods_for(profile), self.toggle_mod)
         self.actions.folder.set_sensitive(bool(profile))
+        self.actions.set_ready(ready)
         self.actions.install.set_sensitive(bool(profile and install_id) and not self.busy)
         self.actions.play.set_sensitive(ready and not self.busy)
         self.page.switcher.set_sensitive(not self.busy)
@@ -231,6 +233,14 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.preferred_version = self.page.version
         self.actions.set_status(f"{install_id} installed")
         self.toast(f"{install_id} installed")
+
+
+    def toggle_mod(self, filename: str) -> None:
+        """Toggle a mod file for the current profile."""
+        profile = self.profiles.selected()
+        if profile:
+            self.service.toggle_mod(profile, filename)
+            self.refresh_state()
 
     def play_clicked(self) -> None:
         profile, install_id = self.profiles.selected(), self.page.install_id

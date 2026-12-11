@@ -5,6 +5,9 @@ app:
 files:
   profile_marker: .pythongi
   users_file: launcher_users.json
+  mods_dir: mods
+  mod_ext: .jar
+  disabled_ext: .disabled
 
 window:
   size: [820, 560]
@@ -34,6 +37,7 @@ loaders:
     - [neoforge, NeoForge]
 
 icons:
+  mod: application-x-addon-symbolic
   sidebar_show: sidebar-show-symbolic
   sidebar_hide: sidebar-hide-symbolic
   folder: folder-symbolic

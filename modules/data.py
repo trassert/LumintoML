@@ -142,3 +142,30 @@ class MinecraftService:
         directory = self.directory_for(profile)
         command = mcl.command.get_minecraft_command(install_id, str(directory), options)
         subprocess.run(command, check=False, cwd=directory)
+
+    def mods_for(self, profile: str | None) -> list[tuple[str, bool]]:
+        """Return list of (filename, enabled) for the profile mods folder."""
+        if not profile:
+            return []
+        mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
+        if not mods_dir.is_dir():
+            return []
+        result = []
+        for p in mods_dir.iterdir():
+            if p.name.endswith(config.cfg.files.mod_ext):
+                result.append((p.name, True))
+            elif p.name.endswith(config.cfg.files.disabled_ext):
+                result.append((p.name, False))
+        result.sort(key=lambda x: x[0].lower())
+        return result
+
+    def toggle_mod(self, profile: str, filename: str) -> None:
+        """Toggle a mod file between enabled (.jar) and disabled (.disabled)."""
+        mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
+        path = mods_dir / filename
+        if path.name.endswith(config.cfg.files.disabled_ext):
+            target = mods_dir / path.name.removesuffix(config.cfg.files.disabled_ext)
+            path.rename(target)
+        elif path.name.endswith(config.cfg.files.mod_ext):
+            target = mods_dir / f"{path.name}{config.cfg.files.disabled_ext}"
+            path.rename(target)
