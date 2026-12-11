@@ -411,10 +411,6 @@ class InstancePage(Gtk.Box):
             lambda *_: self._on_loader_changed(on_loader_changed),
         )
 
-    def set_loader(self, loader: str) -> None:
-        """Set the active loader programmatically."""
-        self.switcher.set_active_name(loader)
-
         self.version_row = Adw.ComboRow(title="Minecraft version")
         self.version_row.set_model(Gtk.StringList.new([]))
         self.version_row.set_expression(
@@ -456,6 +452,10 @@ class InstancePage(Gtk.Box):
         group.add(self.mods_row)
         self.append(self.switcher)
         self.append(group)
+
+    def set_loader(self, loader: str) -> None:
+        """Set the active loader programmatically."""
+        self.switcher.set_active_name(loader)
 
     def _on_loader_changed(self, on_loader_changed: Callable) -> None:
         self.loader = (
