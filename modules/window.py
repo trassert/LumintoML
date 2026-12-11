@@ -334,7 +334,11 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _new_from_modpack(self) -> None:
         ModpackDialog(self, self.service, self._on_modpack_created).present()
 
-    def _on_modpack_created(self, profile_name: str) -> None:
+    def _on_modpack_created(
+        self, profile_name: str, minecraft_version: str | None
+    ) -> None:
+        if minecraft_version:
+            self.preferred_version = minecraft_version
         self.reload_profiles(profile_name)
         self.toast(f"Profile “{profile_name}” created from modpack")
 
