@@ -20,6 +20,7 @@ from modules.utils import ask_name, pixbuf_from_bytes, run_async  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
     from modules.data import MinecraftService, UserManager
 
@@ -75,15 +76,63 @@ class ProfileSidebar(Gtk.Box):
             row = Adw.ActionRow(title=name)
             icon_path = self.service.get_profile_icon(name)
             if icon_path:
-                img = Gtk.Image.new_from_file(str(icon_path))
-                img.set_pixel_size(config.cfg.layout.icon_size)
+                img = self._create_icon_image(icon_path)
             else:
                 img = Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
             row.add_prefix(img)
             row.add_suffix(self._actions_menu(name))
+
+            # Add margin between icon and title, keep menu button at right edge
+            main_box = row.get_first_child()
+            if main_box:
+                prefix_box = main_box.get_first_child()
+                if prefix_box:
+                    img = prefix_box.get_first_child()
+                    if img:
+                        img.set_margin_end(8)
+                labels_box = (
+                    prefix_box.get_next_sibling().get_next_sibling()
+                    if prefix_box
+                    else None
+                )
+                if labels_box:
+                    labels_box.set_margin_start(4)
+
+            # Prevent title label from wrapping and making row too tall
+            def fix_title_label(w: Gtk.Widget, target: str) -> bool:
+                if isinstance(w, Gtk.Label) and w.get_text() == target:
+                    w.set_wrap(False)
+                    w.set_ellipsize(Pango.EllipsizeMode.END)
+                    return True
+                child = w.get_first_child()
+                while child:
+                    if fix_title_label(child, target):
+                        return True
+                    child = child.get_next_sibling()
+                return False
+
+            fix_title_label(row, name)
             self.list.append(row)
             if name == previous:
                 self.list.select_row(row)
+
+    def _create_icon_image(self, icon_path: Path) -> Gtk.Image:
+        """Create a 32px icon image from file (supports WebP, PNG, etc.)."""
+        import gi
+
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import Gdk, GdkPixbuf
+
+        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+            str(icon_path),
+            config.cfg.layout.icon_size,
+            config.cfg.layout.icon_size,
+            False,
+        )
+        tex = Gdk.Texture.new_for_pixbuf(pix)
+        img = Gtk.Image.new_from_paintable(tex)
+        img.set_pixel_size(config.cfg.layout.icon_size)
+        return img
 
     def _actions_menu(self, name: str) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
