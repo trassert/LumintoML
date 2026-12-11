@@ -15,6 +15,7 @@ from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config  # noqa: E402
 from modules.data import MinecraftService, UserManager  # noqa: E402
+from modules.modrinth import ModrinthError  # noqa: E402
 from modules.utils import ask_name, pixbuf_from_bytes, run_async  # noqa: E402
 
 
@@ -813,16 +814,12 @@ class ModpackDialog(Adw.Window):
             project_id, self.loader, self.version
         )
         if not versions_data:
-            from modules.modrinth import ModrinthError
-
             raise ModrinthError(project_id)
 
         latest = versions_data[0]
         version_id = latest["id"]
 
         version_data = self.modrinth.get_version_data(version_id)
-        files = version_data["files"]
-        next((f for f in files if f["primary"]), files[0])
 
         profile_name = version_data.get("name", project_id)
         profile_name = "".join(
