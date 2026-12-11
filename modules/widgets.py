@@ -838,6 +838,7 @@ class ModpackDialog(_ModrinthSearchBase):
         self, project_id: str, project_title: str, icon_url: str | None = None
     ) -> None:
         self._cancel = False
+        self._created_profile = None
         self.status_spinner.set_visible(True)
         self.progress.set_visible(True)
         self.progress.set_fraction(0.0)
@@ -905,6 +906,7 @@ class ModpackDialog(_ModrinthSearchBase):
             or project_id
         )
         directory = self.service.create_profile(safe_name)
+        self._created_profile = safe_name
         mrpack_path = self.modrinth.download_modpack_version(
             project_id, version_id, directory
         )
@@ -948,6 +950,11 @@ class ModpackDialog(_ModrinthSearchBase):
         self.progress.set_visible(False)
         self.cancel_btn.set_visible(False)
         if error:
+            if self._cancel and self._created_profile:
+                run_async(
+                    lambda: self.service.delete_profile(self._created_profile),
+                    lambda *_: None,
+                )
             self.status_label.set_text(
                 "Install cancelled" if self._cancel else f"Error: {error}"
             )
