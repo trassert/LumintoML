@@ -51,6 +51,15 @@ listview row menuitem,
     min-width: 0;
     padding: 4px;
 }
+
+.navigation-sidebar row {
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.navigation-sidebar row image {
+    margin-right: 4px;
+}
 """
 
 
