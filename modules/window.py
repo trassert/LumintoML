@@ -262,7 +262,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         install_id = None
         if version:
             try:
-                install_id, _ = self.service.resolve(self.page.loader, version)
+                install_id, _ = self.service.resolve(
+                    profile, self.page.loader, version
+                )
             except Exception:
                 install_id = None
         ready = bool(install_id) and install_id in self.installed_ids
@@ -431,7 +433,7 @@ class LauncherWindow(Adw.ApplicationWindow):
                 profile,
                 version,
                 loader,
-                self.service.resolve(loader, version)[1],
+                self.service.resolve(profile, loader, version)[1],
                 callback,
             ),
             self._install_done,

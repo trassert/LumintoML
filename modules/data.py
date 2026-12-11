@@ -204,16 +204,34 @@ class MinecraftService:
             if v.get("type") == "release" and v["id"] in supported
         ]
 
-    @staticmethod
-    def resolve(loader: str, version: str) -> tuple[str, str]:
-        """Resolve install ID and loader version."""
+    def resolve(
+        self, profile: str | None, loader: str, version: str
+    ) -> tuple[str, str]:
+        """Resolve install ID and loader version, preferring an installed loader."""
         if loader == config.cfg.loaders.vanilla:
             return version, version
         mod_loader = mcl.mod_loader.get_mod_loader(loader)
-        loader_version = mod_loader.get_latest_loader_version(version)
-        return mod_loader.get_installed_version(
-            version, loader_version
-        ), loader_version
+        fallback = mod_loader.get_latest_loader_version(version)
+        for v in mcl.utils.get_installed_versions(self.directory_for(profile)):
+            if v["id"] == version:
+                continue
+            try:
+                meta = json.loads(
+                    (
+                        self.directory_for(profile)
+                        / "versions"
+                        / v["id"]
+                        / f"{v['id']}.json"
+                    ).read_text(encoding="utf-8")
+                )
+            except Exception:
+                continue
+            if (
+                meta.get("gameVersion") == version
+                or meta.get("inheritsFrom") == version
+            ):
+                return v["id"], meta.get("loader", fallback)
+        return mod_loader.get_installed_version(version, fallback), fallback
 
     def install(
         self,
