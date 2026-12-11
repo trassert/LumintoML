@@ -1,4 +1,4 @@
-"""Modrinth API client for searching and downloading mods."""
+"""Modrinth API client for searching and downloading mods and modpacks."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ class ModrinthError(Exception):
 
 
 class ModrinthService:
-    """Search and download mods from Modrinth."""
+    """Search and download mods and modpacks from Modrinth."""
 
     def __init__(self) -> None:
         self.base = config.cfg.modrinth.api_url
@@ -41,12 +41,31 @@ class ModrinthService:
     def _get(self, path: str, params: dict | None = None) -> dict:
         return self._request(f"{self.base}/{path}", params).json()
 
-    def search(
+    def search_mods(
         self, query: str, loader: str, version: str, offset: int = 0
     ) -> dict:
         """Search mods for a specific loader and Minecraft version with pagination."""
         facets = [
             ["project_type:mod"],
+            [f"categories:{loader}"],
+            [f"versions:{version}"],
+        ]
+        return self._get(
+            "search",
+            {
+                "query": query,
+                "facets": json.dumps(facets),
+                "limit": config.cfg.modrinth.search_limit,
+                "offset": offset,
+            },
+        )
+
+    def search_modpacks(
+        self, query: str, loader: str, version: str, offset: int = 0
+    ) -> dict:
+        """Search modpacks for a specific loader and Minecraft version with pagination."""
+        facets = [
+            ["project_type:modpack"],
             [f"categories:{loader}"],
             [f"versions:{version}"],
         ]
@@ -85,3 +104,21 @@ class ModrinthService:
         directory.mkdir(parents=True, exist_ok=True)
         target.write_bytes(self.fetch(file["url"]))
         return target
+
+    def download_modpack_version(
+        self, project_id: str, version_id: str, directory: Path
+    ) -> Path:
+        """Download a specific modpack version file."""
+        version_data = self._get(f"version/{version_id}")
+        file = next(
+            (f for f in version_data["files"] if f["primary"]),
+            version_data["files"][0],
+        )
+        target = directory / file["filename"]
+        directory.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(self.fetch(file["url"]))
+        return target
+
+    def get_version_data(self, version_id: str) -> dict:
+        """Get full version data including files."""
+        return self._get(f"version/{version_id}")

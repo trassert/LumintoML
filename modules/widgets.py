@@ -75,12 +75,12 @@ class AccountButton(Gtk.MenuButton):
         self.avatar = Adw.Avatar(
             size=config.cfg.layout.avatar_header, show_initials=True
         )
+        child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        child.append(self.avatar)
         self.nick = Gtk.Label(
             max_width_chars=config.cfg.layout.nick_max_width,
             ellipsize=Pango.EllipsizeMode.END,
         )
-        child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        child.append(self.avatar)
         child.append(self.nick)
         self.set_child(child)
         self.popover = Gtk.Popover()
@@ -102,7 +102,6 @@ class AccountButton(Gtk.MenuButton):
             orientation=Gtk.Orientation.VERTICAL,
             spacing=6,
             margin_top=6,
-            margin_bottom=6,
             margin_start=6,
             margin_end=6,
         )
@@ -205,7 +204,6 @@ class ModrinthDialog(Adw.Window):
 
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=12,
             margin_top=12,
             margin_bottom=12,
             margin_start=12,
@@ -235,8 +233,6 @@ class ModrinthDialog(Adw.Window):
         )
 
         paginator = Gtk.Box(
-            orientation=Gtk.Orientation.HORIZONTAL,
-            spacing=12,
             halign=Gtk.Align.CENTER,
             margin_top=6,
         )
@@ -563,7 +559,6 @@ class ActionBar(Gtk.Box):
         self.play.connect("clicked", lambda *_: on_play())
 
         row = Gtk.Box(
-            orientation=Gtk.Orientation.HORIZONTAL,
             spacing=config.cfg.layout.bar_spacing,
             valign=Gtk.Align.CENTER,
         )
@@ -592,3 +587,258 @@ class ActionBar(Gtk.Box):
 
     def set_progress(self, value: int, maximum: int) -> None:
         self.progress.set_fraction(value / maximum if maximum > 0 else 0.0)
+
+
+class ModpackDialog(Adw.Window):
+    """Modrinth modpack search and install dialog with pagination and debounced search."""
+
+    def __init__(
+        self,
+        parent: Gtk.Widget,
+        service: MinecraftService,
+        on_created: Callable[[str], None],
+    ) -> None:
+        super().__init__(
+            transient_for=parent,
+            title="Browse Modpacks",
+            modal=True,
+            default_width=520,
+            default_height=640,
+        )
+        self.service = service
+        self.on_created = on_created
+        self.modrinth = service.modrinth
+        self.offset = 0
+        self.query = ""
+        self.total_hits = 0
+        self._search_timer_id: int | None = None
+        self._request = 0
+        self.loader = config.cfg.loaders.list[1][0]
+        self.version = "1.20.1"
+
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            margin_top=12,
+            margin_bottom=12,
+            margin_start=12,
+            margin_end=12,
+        )
+        header = Adw.HeaderBar(
+            title_widget=Adw.WindowTitle(title="Browse Modpacks")
+        )
+        self.search_entry = Gtk.SearchEntry(
+            placeholder_text="Search Modrinth modpacks…"
+        )
+        self.search_entry.connect("search-changed", self._on_search)
+
+        self.loader_row = Adw.ComboRow(title="Mod loader")
+        loaders = [
+            ldr[0]
+            for ldr in config.cfg.loaders.list
+            if ldr[0] != config.cfg.loaders.vanilla
+        ]
+        self.loader_row.set_model(Gtk.StringList.new(loaders))
+        self.loader_row.set_expression(
+            Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
+        )
+        self.loader_row.set_selected(0)
+        self.loader_row.connect("notify::selected", self._on_loader_changed)
+
+        self.version_row = Adw.ComboRow(title="Minecraft version")
+        self.version_row.set_model(Gtk.StringList.new([]))
+        self.version_row.set_expression(
+            Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
+        )
+        self.version_row.set_enable_search(True)
+        self.version_row.set_sensitive(False)
+
+        self.list_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.list_box.add_css_class("boxed-list")
+        scroll = Gtk.ScrolledWindow(child=self.list_box, vexpand=True)
+
+        self.prev_btn = Gtk.Button(label="Previous", sensitive=False)
+        self.next_btn = Gtk.Button(label="Next", sensitive=False)
+        self.prev_btn.connect(
+            "clicked",
+            lambda *_: self._change_page(-config.cfg.modrinth.search_limit),
+        )
+        self.next_btn.connect(
+            "clicked",
+            lambda *_: self._change_page(config.cfg.modrinth.search_limit),
+        )
+
+        paginator = Gtk.Box(
+            halign=Gtk.Align.CENTER,
+            margin_top=6,
+        )
+        paginator.append(self.prev_btn)
+        paginator.append(self.next_btn)
+
+        filter_group = Adw.PreferencesGroup()
+        filter_group.add(self.loader_row)
+        filter_group.add(self.version_row)
+        box.append(self.search_entry)
+        box.append(filter_group)
+        box.append(scroll)
+        box.append(paginator)
+
+        content = Adw.ToolbarView()
+        content.add_top_bar(header)
+        content.set_content(box)
+        self.set_content(content)
+
+        self._load_versions()
+        self._search("")
+
+    def _on_loader_changed(self, _row, _pspec) -> None:
+        self.loader = self.loader_row.get_selected_item().get_string()
+        self._load_versions()
+        self.offset = 0
+        self._search(self.query)
+
+    def _load_versions(self) -> None:
+        run_async(
+            lambda: self.service.versions_for(self.loader),
+            lambda versions, _error: self._versions_loaded(versions or []),
+        )
+
+    def _versions_loaded(self, versions: list[str]) -> None:
+        self.version_row.set_model(Gtk.StringList.new(versions))
+        self.version_row.set_sensitive(bool(versions))
+        if versions:
+            self.version_row.set_selected(0)
+            self.version = versions[0]
+
+    def _on_search(self, entry: Gtk.SearchEntry) -> None:
+        self.query = entry.get_text()
+        self.offset = 0
+        if self._search_timer_id is not None:
+            GLib.source_remove(self._search_timer_id)
+        self._search_timer_id = GLib.timeout_add(300, self._trigger_search)
+
+    def _trigger_search(self) -> bool:
+        self._search_timer_id = None
+        self._search(self.query)
+        return False
+
+    def _change_page(self, delta: int) -> None:
+        self.offset = max(0, self.offset + delta)
+        self._search(self.query)
+
+    def _search(self, query: str) -> None:
+        self._request += 1
+        request = self._request
+        version = self.version_row.get_selected_item()
+        if not version:
+            return
+        self.version = version.get_string()
+        run_async(
+            lambda offset=self.offset: self.modrinth.search_modpacks(
+                query, self.loader, self.version, offset
+            ),
+            lambda data, _error: (
+                self._populate(data)
+                if data and request == self._request
+                else None
+            ),
+        )
+
+    def _populate(self, data: dict) -> None:
+        hits = data.get("hits", [])
+        self.total_hits = data.get("total_hits", 0)
+        self.prev_btn.set_sensitive(self.offset > 0)
+        self.next_btn.set_sensitive(
+            self.offset + config.cfg.modrinth.search_limit < self.total_hits
+        )
+
+        self.list_box.remove_all()
+
+        for hit in hits:
+            title = GLib.markup_escape_text(hit.get("title", ""))
+            desc = GLib.markup_escape_text(hit.get("description", ""))
+            row = Adw.ExpanderRow(title=title, subtitle=desc)
+            img = Gtk.Image.new_from_icon_name(config.cfg.icons.mod)
+            row.add_prefix(img)
+            if hit.get("icon_url"):
+                run_async(
+                    lambda url=hit["icon_url"]: pixbuf_from_bytes(
+                        self.modrinth.fetch(url)
+                    ),
+                    lambda pixbuf, _error, image=img: (
+                        image.set_from_pixbuf(pixbuf) if pixbuf else None
+                    ),
+                )
+
+            author = GLib.markup_escape_text(hit.get("author", "Unknown"))
+            downloads = hit.get("downloads", 0)
+            details_row = Adw.ActionRow(
+                title=f"Author: {author}", subtitle=f"Downloads: {downloads:,}"
+            )
+            row.add_row(details_row)
+
+            install_btn = Gtk.Button(
+                icon_name=config.cfg.icons.download,
+                tooltip_text="Create profile from modpack",
+                valign=Gtk.Align.CENTER,
+            )
+            install_btn.add_css_class("flat")
+            install_btn.add_css_class("suggested-action")
+            install_btn.connect(
+                "clicked", lambda _, pid=hit["project_id"]: self._install(pid)
+            )
+            row.add_suffix(install_btn)
+
+            self.list_box.append(row)
+
+    def _install(self, project_id: str) -> None:
+        run_async(
+            lambda: self._create_profile_from_modpack(project_id),
+            self._created,
+        )
+
+    def _create_profile_from_modpack(self, project_id: str) -> str:
+        """Create profile from modpack: download and extract modpack version."""
+        import zipfile
+
+        versions_data = self.modrinth.versions(
+            project_id, self.loader, self.version
+        )
+        if not versions_data:
+            from modules.modrinth import ModrinthError
+
+            raise ModrinthError(project_id)
+
+        latest = versions_data[0]
+        version_id = latest["id"]
+
+        version_data = self.modrinth.get_version_data(version_id)
+        files = version_data["files"]
+        next((f for f in files if f["primary"]), files[0])
+
+        profile_name = version_data.get("name", project_id)
+        profile_name = "".join(
+            c for c in profile_name if c not in "/\\"
+        ).strip()
+        if not profile_name:
+            profile_name = project_id
+
+        directory = self.service.create_profile(profile_name)
+        mods_dir = directory / config.cfg.files.mods_dir
+        mods_dir.mkdir(parents=True, exist_ok=True)
+
+        zip_path = self.modrinth.download_modpack_version(
+            project_id, version_id, directory
+        )
+
+        if zip_path.suffix == ".zip":
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                zf.extractall(directory)
+
+        return profile_name
+
+    def _created(
+        self, profile_name: str | None, error: Exception | None
+    ) -> None:
+        if not error and profile_name:
+            self.on_created(profile_name)
+            self.close()

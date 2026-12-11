@@ -16,6 +16,7 @@ from modules.widgets import (  # noqa: E402
     AccountButton,
     ActionBar,
     InstancePage,
+    ModpackDialog,
     ModrinthDialog,
     ProfileSidebar,
 )
@@ -261,9 +262,33 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.refresh_state()
 
     def new_profile(self) -> None:
+        """Show dialog to choose between empty profile or modpack."""
+        dialog = Adw.AlertDialog(
+            heading="New Profile",
+            body="Choose how to create the new profile:",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("empty", "Empty Profile")
+        dialog.add_response("modpack", "From Modrinth Modpack")
+        dialog.set_response_appearance(
+            "modpack", Adw.ResponseAppearance.SUGGESTED
+        )
+        dialog.set_default_response("modpack")
+        dialog.set_close_response("cancel")
+
+        def on_response(_dialog, response: str) -> None:
+            if response == "empty":
+                self._new_empty_profile()
+            elif response == "modpack":
+                self._new_from_modpack()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _new_empty_profile(self) -> None:
         ask_name(
             self,
-            "New profile",
+            "New Profile",
             "Name of the directory that will hold this instance.",
             "Create",
             lambda name: (
@@ -274,6 +299,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             ),
             self._create_profile,
         )
+
+    def _new_from_modpack(self) -> None:
+        ModpackDialog(self, self.service, self._on_modpack_created).present()
+
+    def _on_modpack_created(self, profile_name: str) -> None:
+        self.reload_profiles(profile_name)
+        self.toast(f"Profile “{profile_name}” created from modpack")
 
     def _create_profile(self, name: str) -> None:
         self.service.create_profile(name)

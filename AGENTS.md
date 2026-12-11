@@ -40,4 +40,4 @@ print(config.cfg.some_magic_value)
 **After changes:**
 - `ruff check --fix` and fix problems that were not resolved automatically
 - `ruff format`
-- make a commit with commit style
+- make a commit with commit style and push.
