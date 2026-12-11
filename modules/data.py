@@ -4,63 +4,79 @@ from __future__ import annotations
 
 import json
 import subprocess
+import uuid
 from pathlib import Path
 
 import minecraft_launcher_lib as mcl
 
 from modules import config
+from modules.modrinth import ModrinthService
+from modules.utils_mod import extract_mod_metadata
 
 
 class UserManager:
-    """Offline accounts, stored next to the instances."""
+    """Manage offline accounts stored in JSON."""
 
     def __init__(self, path: Path):
         self.path = path
         self.users: list[dict] = []
-        self.active = ""
-        self._load()
+        self.active: str | None = None
+        self.load()
 
-    def _load(self) -> None:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            self.users = data.get("users") or []
-            self.active = data.get("active", "")
-        except (OSError, ValueError):
-            pass
+    def load(self) -> None:
+        """Load account configuration from disk."""
+        if self.path.exists():
+            try:
+                with self.path.open("r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    self.users = data.get("users", [])
+                    self.active = data.get("active")
+            except Exception:
+                self.users = []
+                self.active = None
         if not self.users:
-            self.users = [{"name": config.cfg.get("username") or config.cfg.offline.default_username}]
-        if self.active not in self.names():
-            self.active = self.users[0]["name"]
+            self.add(config.cfg.offline.default_username)
 
     def save(self) -> None:
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(
-                json.dumps({"active": self.active, "users": self.users}, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except OSError:
-            pass
-
-    def names(self) -> list[str]:
-        return [user["name"] for user in self.users]
+        """Save account configuration to disk."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("w", encoding="utf-8") as f:
+            json.dump({"active": self.active, "users": self.users}, f, indent=2)
 
     def current(self) -> dict:
-        return next((u for u in self.users if u["name"] == self.active), self.users[0])
+        """Return active user account dict."""
+        for u in self.users:
+            if u["name"] == self.active:
+                return u
+        return self.users[0]
+
+    def names(self) -> list[str]:
+        """Return list of registered user names."""
+        return [u["name"] for u in self.users]
 
     def select(self, name: str) -> None:
-        self.active = name
-        self.save()
+        """Select active account by name."""
+        if name in self.names():
+            self.active = name
+            self.save()
 
     def add(self, name: str) -> None:
-        self.users.append({"name": name})
-        self.active = name
-        self.save()
+        """Add a new offline account and select it."""
+        if name and name not in self.names():
+            user = {
+                "name": name,
+                "uuid": str(uuid.uuid4()),
+                "token": config.cfg.offline.token,
+            }
+            self.users.append(user)
+            self.active = name
+            self.save()
 
     def remove(self, name: str) -> None:
-        self.users = [u for u in self.users if u["name"] != name] or [{"name": config.cfg.offline.default_username}]
-        if self.active not in self.names():
-            self.active = self.users[0]["name"]
+        """Remove account by name."""
+        self.users = [u for u in self.users if u["name"] != name]
+        if self.active == name:
+            self.active = self.users[0]["name"] if self.users else None
         self.save()
 
 
@@ -69,94 +85,171 @@ class MinecraftService:
 
     def __init__(self, root: Path):
         self.root = root
-        self._releases: list[str] | None = None
-        self._supported: dict[str, list[str]] = {}
+        self._mods_cache: dict = {}
+        self._installed_cache: dict = {}
+        self.modrinth = ModrinthService()
 
-    @staticmethod
-    def default_root() -> Path:
-        configured = config.cfg.get("minecraft_directory")
-        return Path(configured) if configured else Path(mcl.utils.get_minecraft_directory())
-
-    def directory_for(self, profile: str) -> Path:
-        return self.root / profile
+    @classmethod
+    def default_root(cls) -> Path:
+        """Return default Minecraft launcher directory."""
+        return Path(mcl.utils.get_minecraft_directory())
 
     def profiles(self) -> list[str]:
-        if not self.root.is_dir():
+        """Return list of available profile directory names."""
+        if not self.root.exists():
             return []
-        return sorted(p.name for p in self.root.iterdir() if (p / config.cfg.files.profile_marker).is_file())
+        return sorted(
+            [
+                p.name
+                for p in self.root.iterdir()
+                if p.is_dir() and (p / config.cfg.files.profile_marker).exists()
+            ]
+        )
 
-    def create_profile(self, name: str) -> None:
-        directory = self.directory_for(name)
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / config.cfg.files.profile_marker).touch()
+    def directory_for(self, name: str) -> Path:
+        """Return directory path for the given profile name."""
+        return self.root / name
 
-    def installed(self, profile: str) -> set[str]:
-        try:
-            versions = mcl.utils.get_installed_versions(str(self.directory_for(profile)))
-        except OSError:
+    def create_profile(self, name: str) -> Path:
+        """Create a new profile directory with marker file."""
+        path = self.directory_for(name)
+        path.mkdir(parents=True, exist_ok=True)
+        (path / config.cfg.files.profile_marker).touch()
+        return path
+
+    def get_profile_loader(self, profile: str | None) -> str:
+        """Return saved loader for profile or default vanilla."""
+        if not profile:
+            return config.cfg.loaders.vanilla
+        meta_file = self.directory_for(profile) / "loader.json"
+        if meta_file.exists():
+            try:
+                with meta_file.open("r", encoding="utf-8") as f:
+                    return json.load(f).get(
+                        "loader", config.cfg.loaders.vanilla
+                    )
+            except Exception:
+                pass
+        return config.cfg.loaders.vanilla
+
+    def set_profile_loader(self, profile: str | None, loader: str) -> None:
+        """Save loader for profile."""
+        if not profile:
+            return
+        meta_file = self.directory_for(profile) / "loader.json"
+        with meta_file.open("w", encoding="utf-8") as f:
+            json.dump({"loader": loader}, f)
+
+    def installed(self, profile: str | None) -> set[str]:
+        """Return set of installed version IDs for profile with mtime cache."""
+        if not profile:
             return set()
-        return {version["id"] for version in versions}
+        versions_dir = self.directory_for(profile) / "versions"
+        if not versions_dir.exists():
+            return set()
+        mtime = versions_dir.stat().st_mtime
+        cache_key = (profile, mtime)
+        if self._installed_cache.get("key") == cache_key:
+            return self._installed_cache["data"]
+        res = {
+            v["id"]
+            for v in mcl.utils.get_installed_versions(
+                str(self.directory_for(profile))
+            )
+        }
+        self._installed_cache = {"key": cache_key, "data": res}
+        return res
 
-    def releases(self) -> list[str]:
-        if self._releases is None:
-            releases = [v for v in mcl.utils.get_version_list() if v["type"] == "release"]
-            releases.sort(key=lambda v: v["releaseTime"], reverse=True)
-            self._releases = [v["id"] for v in releases]
-        return self._releases
-
-    def versions_for(self, loader: str) -> list[str]:
-        """Minecraft versions the loader supports, newest first."""
-        releases = self.releases()
+    @staticmethod
+    def versions_for(loader: str) -> list[str]:
+        """Return release versions available for loader."""
         if loader == config.cfg.loaders.vanilla:
-            return releases
-        if loader not in self._supported:
-            supported = set(mcl.mod_loader.get_mod_loader(loader).get_minecraft_versions(True))
-            self._supported[loader] = [v for v in releases if v in supported]
-        return self._supported[loader]
+            return [
+                v["id"]
+                for v in mcl.utils.get_version_list()
+                if v.get("type") == "release"
+            ]
+        supported = set(
+            mcl.mod_loader.get_mod_loader(loader).get_minecraft_versions(True)
+        )
+        return [
+            v["id"]
+            for v in mcl.utils.get_version_list()
+            if v.get("type") == "release" and v["id"] in supported
+        ]
 
-    def resolve(self, loader: str, version: str) -> tuple[str, str | None]:
-        """Return (install id, latest loader version) for the selection."""
+    @staticmethod
+    def resolve(loader: str, version: str) -> tuple[str, str]:
+        """Resolve install ID and loader version."""
         if loader == config.cfg.loaders.vanilla:
-            return version, None
+            return version, version
         mod_loader = mcl.mod_loader.get_mod_loader(loader)
         loader_version = mod_loader.get_latest_loader_version(version)
-        return mod_loader.get_installed_version(version, loader_version), loader_version
+        return mod_loader.get_installed_version(
+            version, loader_version
+        ), loader_version
 
-    def install(self, profile: str, version: str, loader: str, loader_version: str | None, callback: dict) -> str:
-        directory = self.directory_for(profile)
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / config.cfg.files.profile_marker).touch()
+    def install(
+        self,
+        profile: str,
+        version: str,
+        loader: str,
+        loader_version: str,
+        callback: dict,
+    ) -> str:
+        """Install Minecraft or mod loader for profile."""
+        directory = str(self.directory_for(profile))
         if loader == config.cfg.loaders.vanilla:
-            mcl.install.install_minecraft_version(version, str(directory), callback=callback)
+            mcl.install.install_minecraft_version(
+                version, directory, callback=callback
+            )
             return version
         return mcl.mod_loader.get_mod_loader(loader).install(
-            version, str(directory), loader_version=loader_version, callback=callback
+            version,
+            directory,
+            loader_version=loader_version,
+            callback=callback,
         )
 
     def launch(self, profile: str, install_id: str, user: dict) -> None:
+        """Launch Minecraft instance."""
         options = {
             "username": user["name"],
-            "uuid": user.get("uuid") or config.cfg.offline.uuid,
-            "token": user.get("token") or config.cfg.offline.token,
+            "uuid": user.get("uuid", config.cfg.offline.uuid),
+            "token": user.get("token", config.cfg.offline.token),
         }
         directory = self.directory_for(profile)
-        command = mcl.command.get_minecraft_command(install_id, str(directory), options)
+        command = mcl.command.get_minecraft_command(
+            install_id, str(directory), options
+        )
         subprocess.run(command, check=False, cwd=directory)
 
-    def mods_for(self, profile: str | None) -> list[tuple[str, bool]]:
-        """Return list of (filename, enabled) for the profile mods folder."""
+    def mods_for(self, profile: str | None) -> list[dict]:
+        """Return list of mod info dicts cached by directory modification time."""
         if not profile:
             return []
         mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
         if not mods_dir.is_dir():
             return []
+        mtime = mods_dir.stat().st_mtime
+        cache_key = (profile, mtime)
+        if self._mods_cache.get("key") == cache_key:
+            return self._mods_cache["data"]
         result = []
         for p in mods_dir.iterdir():
-            if p.name.endswith(config.cfg.files.mod_ext):
-                result.append((p.name, True))
-            elif p.name.endswith(config.cfg.files.disabled_ext):
-                result.append((p.name, False))
-        result.sort(key=lambda x: x[0].lower())
+            enabled = p.name.endswith(config.cfg.files.mod_ext)
+            if enabled or p.name.endswith(config.cfg.files.disabled_ext):
+                title, icon_bytes = extract_mod_metadata(p)
+                result.append(
+                    {
+                        "filename": p.name,
+                        "title": title,
+                        "enabled": enabled,
+                        "icon_bytes": icon_bytes,
+                    }
+                )
+        result.sort(key=lambda x: x["title"].lower())
+        self._mods_cache = {"key": cache_key, "data": result}
         return result
 
     def toggle_mod(self, profile: str, filename: str) -> None:
@@ -164,8 +257,17 @@ class MinecraftService:
         mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
         path = mods_dir / filename
         if path.name.endswith(config.cfg.files.disabled_ext):
-            target = mods_dir / path.name.removesuffix(config.cfg.files.disabled_ext)
+            target = mods_dir / path.name.removesuffix(
+                config.cfg.files.disabled_ext
+            )
             path.rename(target)
         elif path.name.endswith(config.cfg.files.mod_ext):
             target = mods_dir / f"{path.name}{config.cfg.files.disabled_ext}"
             path.rename(target)
+
+    def download_mod(
+        self, profile: str, project_id: str, loader: str, version: str
+    ) -> Path:
+        """Download a mod from Modrinth for profile."""
+        mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
+        return self.modrinth.download(project_id, loader, version, mods_dir)

@@ -6,13 +6,24 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
+
+from modules import config
 
 
 def wrap(widget: Gtk.Widget) -> Gtk.Box:
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     box.append(widget)
     return box
+
+
+def pixbuf_from_bytes(data: bytes) -> GdkPixbuf.Pixbuf:
+    """Decode image bytes directly into an icon-sized pixbuf."""
+    size = config.cfg.layout.icon_size
+    stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
+    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(
+        stream, size, size, False, None
+    )
 
 
 def run_async(work: Callable, done: Callable | None = None) -> None:
@@ -32,7 +43,9 @@ def run_async(work: Callable, done: Callable | None = None) -> None:
 def open_folder(window: Gtk.Window, path: Path) -> None:
     """Open a directory in the system file manager."""
     path.mkdir(parents=True, exist_ok=True)
-    Gtk.FileLauncher.new(Gio.File.new_for_path(str(path))).launch(window, None, None)
+    Gtk.FileLauncher.new(Gio.File.new_for_path(str(path))).launch(
+        window, None, None
+    )
 
 
 def ask_name(
@@ -55,7 +68,9 @@ def ask_name(
     dialog.set_response_enabled("accept", False)
     entry.connect(
         "changed",
-        lambda *_: dialog.set_response_enabled("accept", validate(entry.get_text().strip())),
+        lambda *_: dialog.set_response_enabled(
+            "accept", validate(entry.get_text().strip())
+        ),
     )
 
     def on_response(_dialog, response: str) -> None:

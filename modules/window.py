@@ -16,6 +16,7 @@ from modules.widgets import (  # noqa: E402
     AccountButton,
     ActionBar,
     InstancePage,
+    ModrinthDialog,
     ProfileSidebar,
 )
 
@@ -34,8 +35,11 @@ def load_css() -> None:
     provider = Gtk.CssProvider()
     provider.load_from_string(CSS)
     Gtk.StyleContext.add_provider_for_display(
-        Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        Gdk.Display.get_default(),
+        provider,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
     )
+
 
 class LauncherWindow(Adw.ApplicationWindow):
     """Main window: sidebar + instance page + action bar."""
@@ -49,19 +53,32 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.preferred_version: str | None = None
         self._sidebar_pinned = True
 
-        self.profiles = ProfileSidebar(self.refresh_state, self.new_profile)
+        self.profiles = ProfileSidebar(
+            self.on_profile_changed, self.new_profile
+        )
 
         self.set_default_size(*config.cfg.window.size)
         self.set_title(config.cfg.app.name)
 
         self.connect("close-request", lambda *_: self.get_application().quit())
 
-        self.page = InstancePage(self.on_selection_changed)
-        self.actions = ActionBar(self.open_instance_folder, self.install_clicked, self.play_clicked)
+        self.page = InstancePage(
+            self.on_version_changed,
+            self.on_loader_changed_ui,
+            self.open_modrinth_dialog,
+        )
+        self.actions = ActionBar(
+            self.open_instance_folder, self.install_clicked, self.play_clicked
+        )
         self.accounts = AccountButton(users)
 
-        self.title_widget = Adw.WindowTitle(title=config.cfg.app.name, subtitle="")
-        self.sidebar_toggle = Gtk.Button(icon_name=config.cfg.icons.sidebar_hide, tooltip_text="Toggle profiles")
+        self.title_widget = Adw.WindowTitle(
+            title=config.cfg.app.name, subtitle=""
+        )
+        self.sidebar_toggle = Gtk.Button(
+            icon_name=config.cfg.icons.sidebar_hide,
+            tooltip_text="Toggle profiles",
+        )
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
 
@@ -70,7 +87,8 @@ class LauncherWindow(Adw.ApplicationWindow):
         header.pack_end(self.accounts)
 
         empty = Adw.StatusPage(
-            icon_name=config.cfg.icons.folder, title="No profile selected",
+            icon_name=config.cfg.icons.folder,
+            title="No profile selected",
             description="Create a profile to install and launch Minecraft.",
         )
         empty_button = Gtk.Button(label="New Profile", halign=Gtk.Align.CENTER)
@@ -79,7 +97,13 @@ class LauncherWindow(Adw.ApplicationWindow):
         empty_button.connect("clicked", lambda *_: self.new_profile())
         empty.set_child(empty_button)
 
-        scroll = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=config.cfg.layout.content_max_width, child=self.page), vexpand=True)
+        scroll = Gtk.ScrolledWindow(
+            child=Adw.Clamp(
+                maximum_size=config.cfg.layout.content_max_width,
+                child=self.page,
+            ),
+            vexpand=True,
+        )
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         self.stack = Gtk.Stack()
@@ -87,8 +111,12 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.stack.add_named(scroll, "main")
 
         island = Adw.Clamp(
-            maximum_size=config.cfg.window.island_max_width, child=self.actions,
-            margin_start=12, margin_end=12, margin_top=6, margin_bottom=12,
+            maximum_size=config.cfg.window.island_max_width,
+            child=self.actions,
+            margin_start=12,
+            margin_end=12,
+            margin_top=6,
+            margin_bottom=12,
         )
         content = Adw.ToolbarView()
         content.add_top_bar(header)
@@ -106,23 +134,35 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
 
-        breakpoint = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(config.cfg.window.collapse_breakpoint))
+        breakpoint = Adw.Breakpoint.new(
+            Adw.BreakpointCondition.parse(config.cfg.window.collapse_breakpoint)
+        )
         breakpoint.add_setter(self.split, "collapsed", True)
-        breakpoint.connect("apply", lambda *_: self.split.set_show_sidebar(False))
-        breakpoint.connect("unapply", lambda *_: self.split.set_show_sidebar(self._sidebar_pinned))
+        breakpoint.connect(
+            "apply", lambda *_: self.split.set_show_sidebar(False)
+        )
+        breakpoint.connect(
+            "unapply",
+            lambda *_: self.split.set_show_sidebar(self._sidebar_pinned),
+        )
         self.add_breakpoint(breakpoint)
         self.split.connect("notify::show-sidebar", self._sync_toggle_icon)
 
         self.reload_profiles()
         self.load_versions()
 
-
     def toast(self, text: str) -> None:
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=config.cfg.layout.toast_timeout))
+        self.toasts.add_toast(
+            Adw.Toast(title=text, timeout=config.cfg.layout.toast_timeout)
+        )
 
     def _sync_toggle_icon(self, *_args) -> None:
         shown = self.split.get_show_sidebar()
-        self.sidebar_toggle.set_icon_name(config.cfg.icons.sidebar_hide if shown else config.cfg.icons.sidebar_show)
+        self.sidebar_toggle.set_icon_name(
+            config.cfg.icons.sidebar_hide
+            if shown
+            else config.cfg.icons.sidebar_show
+        )
 
     def toggle_sidebar(self, _button) -> None:
         shown = not self.split.get_show_sidebar()
@@ -134,7 +174,23 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.profiles.reload(self.service.profiles(), select)
         self.refresh_state()
 
-    def on_selection_changed(self) -> None:
+    def on_profile_changed(self) -> None:
+        """Restore the saved loader of the selected profile."""
+        profile = self.profiles.selected()
+        loader = self.service.get_profile_loader(profile)
+        if profile and loader != self.page.loader:
+            self.page.switcher.set_active_name(loader)
+        else:
+            self.refresh_state()
+
+    def on_version_changed(self) -> None:
+        self.refresh_state()
+
+    def on_loader_changed_ui(self) -> None:
+        profile = self.profiles.selected()
+        loader = self.page.loader
+        if profile:
+            self.service.set_profile_loader(profile, loader)
         self.load_versions()
 
     def load_versions(self) -> None:
@@ -143,10 +199,14 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.refresh_state()
         run_async(
             lambda: self.service.versions_for(loader),
-            lambda versions, error: self._versions_loaded(loader, versions, error),
+            lambda versions, error: self._versions_loaded(
+                loader, versions, error
+            ),
         )
 
-    def _versions_loaded(self, loader: str, versions: list[str] | None, error: Exception | None) -> None:
+    def _versions_loaded(
+        self, loader: str, versions: list[str] | None, error: Exception | None
+    ) -> None:
         if error:
             self.page.set_state(None, None, False, loading=False)
             self.toast(f"Could not load versions: {error}")
@@ -156,10 +216,16 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def refresh_state(self) -> None:
         profile = self.profiles.selected()
-        self.installed_ids = self.service.installed(profile) if profile else set()
+        self.installed_ids = (
+            self.service.installed(profile) if profile else set()
+        )
         model = self.page.version_row.get_model()
         selected = self.page.version_row.get_selected()
-        version = model.get_string(selected) if model and selected < model.get_n_items() else None
+        version = (
+            model.get_string(selected)
+            if model and selected < model.get_n_items()
+            else None
+        )
 
         install_id = None
         if version:
@@ -173,11 +239,18 @@ class LauncherWindow(Adw.ApplicationWindow):
         if self.title_widget.get_title() != title:
             self.title_widget.set_title(title)
         self.stack.set_visible_child_name("main" if profile else "empty")
-        self.page.set_state(version, install_id, ready, loading=not self.page.version_row.get_sensitive())
+        self.page.set_state(
+            version,
+            install_id,
+            ready,
+            loading=not self.page.version_row.get_sensitive(),
+        )
         self.page.set_mods(self.service.mods_for(profile), self.toggle_mod)
         self.actions.folder.set_sensitive(bool(profile))
         self.actions.set_ready(ready)
-        self.actions.install.set_sensitive(bool(profile and install_id) and not self.busy)
+        self.actions.install.set_sensitive(
+            bool(profile and install_id) and not self.busy
+        )
         self.actions.play.set_sensitive(ready and not self.busy)
         self.page.switcher.set_sensitive(not self.busy)
         self.page.version_row.set_sensitive(bool(version) and not self.busy)
@@ -189,9 +262,16 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def new_profile(self) -> None:
         ask_name(
-            self, "New profile", "Name of the directory that will hold this instance.", "Create",
-            lambda name: bool(name) and name not in {".", ".."}
-            and not any(c in name for c in "/\\") and name not in self.service.profiles(),
+            self,
+            "New profile",
+            "Name of the directory that will hold this instance.",
+            "Create",
+            lambda name: (
+                bool(name)
+                and name not in {".", ".."}
+                and not any(c in name for c in "/\\")
+                and name not in self.service.profiles()
+            ),
             self._create_profile,
         )
 
@@ -205,26 +285,52 @@ class LauncherWindow(Adw.ApplicationWindow):
         if profile:
             open_folder(self, self.service.directory_for(profile))
 
+    def open_modrinth_dialog(self) -> None:
+        profile = self.profiles.selected()
+        version = self.page.version
+        loader = self.page.loader
+        if not profile or not version or loader == config.cfg.loaders.vanilla:
+            return
+        ModrinthDialog(
+            self, profile, loader, version, self.service, self.refresh_state
+        ).present()
+
     def install_clicked(self) -> None:
-        profile, version, loader = self.profiles.selected(), self.page.version, self.page.loader
+        profile, version, loader = (
+            self.profiles.selected(),
+            self.page.version,
+            self.page.loader,
+        )
         if not profile or not version:
             return
         self.actions.set_status(f"Installing {version}…")
         self.set_busy(True, with_progress=True)
         callback = {
-            "setStatus": lambda text: GLib.idle_add(self.actions.set_status, text),
-            "setProgress": lambda value: GLib.idle_add(self.actions.set_progress, value, self.progress_max),
+            "setStatus": lambda text: GLib.idle_add(
+                self.actions.set_status, text
+            ),
+            "setProgress": lambda value: GLib.idle_add(
+                self.actions.set_progress, value, self.progress_max
+            ),
             "setMax": self._set_progress_max,
         }
         run_async(
-            lambda: self.service.install(profile, version, loader, self.service.resolve(loader, version)[1], callback),
+            lambda: self.service.install(
+                profile,
+                version,
+                loader,
+                self.service.resolve(loader, version)[1],
+                callback,
+            ),
             self._install_done,
         )
 
     def _set_progress_max(self, maximum: int) -> None:
         GLib.idle_add(setattr, self, "progress_max", max(maximum, 1))
 
-    def _install_done(self, install_id: str | None, error: Exception | None) -> None:
+    def _install_done(
+        self, install_id: str | None, error: Exception | None
+    ) -> None:
         self.set_busy(False)
         if error:
             self.actions.set_status(f"Error: {error}")
@@ -233,7 +339,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.preferred_version = self.page.version
         self.actions.set_status(f"{install_id} installed")
         self.toast(f"{install_id} installed")
-
 
     def toggle_mod(self, filename: str) -> None:
         """Toggle a mod file for the current profile."""
@@ -249,7 +354,10 @@ class LauncherWindow(Adw.ApplicationWindow):
         user = self.accounts.users.current()
         self.actions.set_status(f"Running {install_id}…")
         self.set_busy(True)
-        run_async(lambda: self.service.launch(profile, install_id, user), self._play_done)
+        run_async(
+            lambda: self.service.launch(profile, install_id, user),
+            self._play_done,
+        )
 
     def _play_done(self, _result, error: Exception | None) -> None:
         self.set_busy(False)
@@ -270,6 +378,8 @@ class LauncherApp(Adw.Application):
     def on_activate(self, app: Adw.Application) -> None:
         load_css()
         root = MinecraftService.default_root()
-        LauncherWindow(MinecraftService(root), UserManager(root / config.cfg.files.users_file), application=app).present()
-
-
+        LauncherWindow(
+            MinecraftService(root),
+            UserManager(root / config.cfg.files.users_file),
+            application=app,
+        ).present()

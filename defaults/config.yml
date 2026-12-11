@@ -27,6 +27,7 @@ layout:
   popover_width: 260
   spinner_size: 16
   nick_max_width: 12
+  icon_size: 32
 
 loaders:
   vanilla: vanilla
@@ -52,3 +53,9 @@ offline:
   uuid: 00000000-0000-0000-0000-000000000000
   token: "0"
   default_username: Player
+
+modrinth:
+  api_url: "https://api.modrinth.com/v2"
+  search_limit: 20
+  user_agent: "your-name/mc-launcher/1.0 (you@example.com)"
+  timeout: 10
