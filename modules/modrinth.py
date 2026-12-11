@@ -84,13 +84,17 @@ class ModrinthService:
         )
 
     def versions(
-        self, project_id: str, loader: str, version: str
+        self,
+        project_id: str,
+        loader: str | None = None,
+        version: str | None = None,
     ) -> list[dict]:
-        """Get versions of a project filtered by loader and game version."""
-        params = {
-            "loaders": json.dumps([loader]),
-            "game_versions": json.dumps([version]),
-        }
+        """Get versions of a project, optionally filtered by loader and game version."""
+        params = {}
+        if loader:
+            params["loaders"] = json.dumps([loader])
+        if version:
+            params["game_versions"] = json.dumps([version])
         return self._get(f"project/{project_id}/version", params)
 
     def download(

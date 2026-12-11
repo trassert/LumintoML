@@ -36,12 +36,10 @@ class ModpackDialog(_ModrinthSearchBase):
         super().__init__(parent, "Browse Modpacks", service)
         self.on_created = on_created
         self._updating = False
-        self._initial_load = True
 
         self.loader = config.cfg.loaders.list[1][0]
-        self.version = config.cfg.modpack.default_version
 
-        # Filters
+        # Filter - only loader for modpacks (version comes from modpack metadata)
         loaders = [
             loader[0]
             for loader in config.cfg.loaders.list
@@ -54,24 +52,12 @@ class ModpackDialog(_ModrinthSearchBase):
         )
         self.loader_row.connect("notify::selected", self._on_filter_changed)
 
-        self.version_row = Adw.ComboRow(title="Minecraft version")
-        self.version_row.set_model(Gtk.StringList.new([]))
-        self.version_row.set_expression(
-            Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
-        )
-        self.version_row.set_enable_search(True)
-        self.version_row.set_sensitive(False)
-        self.version_row.connect("notify::selected", self._on_filter_changed)
-
         filters = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL, spacing=12, homogeneous=True
         )
         lg = Adw.PreferencesGroup()
         lg.add(self.loader_row)
-        vg = Adw.PreferencesGroup()
-        vg.add(self.version_row)
         filters.append(lg)
-        filters.append(vg)
 
         # Insert filters after search entry (index 1)
         self.box.insert_child_after(filters, self.search_entry)
@@ -108,70 +94,22 @@ class ModpackDialog(_ModrinthSearchBase):
         status_box.append(self.progress)
         self.box.append(status_box)
 
-        self._load_versions()
         self._do_search()
 
     def _on_filter_changed(self, *_args) -> None:
-        """React to filter changes, ignoring programmatic version updates."""
+        """React to loader filter changes."""
         if self._updating:
             return
         loader_item = self.loader_row.get_selected_item()
-        ver_item = self.version_row.get_selected_item()
-        loader_changed = False
         if loader_item:
-            new_loader = loader_item.get_string()
-            loader_changed = new_loader != self.loader
-            self.loader = new_loader
-        if ver_item:
-            self.version = ver_item.get_string()
-        self.offset = 0
-        self._do_search()
-        if loader_item:
-            self._load_versions(loader_changed)
-
-    def _load_versions(self, loader_changed: bool = False) -> None:
-        run_async(
-            lambda: self.service.versions_for(self.loader),
-            lambda v, _: self._versions_loaded(v or [], loader_changed),
-        )
-
-    def _versions_loaded(
-        self, versions: list[str], loader_changed: bool = False
-    ) -> None:
-        """Apply the version model without re-triggering the filter handler."""
-        self._updating = True
-        model = Gtk.StringList.new(versions)
-        self.version_row.set_model(model)
-        self.version_row.set_expression(
-            Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
-        )
-        self.version_row.set_sensitive(bool(versions))
-        if versions:
-            # On initial load, use default version if available; otherwise first
-            # On loader change, reset to first version
-            if self._initial_load:
-                if self.version in versions:
-                    self.version_row.set_selected(versions.index(self.version))
-                else:
-                    self.version_row.set_selected(0)
-                    self.version = versions[0]
-                self._initial_load = False
-            elif loader_changed:
-                self.version_row.set_selected(0)
-                self.version = versions[0]
-            else:
-                if self.version in versions:
-                    self.version_row.set_selected(versions.index(self.version))
-                else:
-                    self.version_row.set_selected(0)
-                    self.version = versions[0]
-        self._updating = False
+            self.loader = loader_item.get_string()
+            self.offset = 0
+            self._do_search()
 
     def _fetch(self, offset: int):
-        if not self.version:
-            return None
+        # Search without game version filter - modpack metadata determines version
         return self.modrinth.search_modpacks(
-            self.query, self.loader, self.version, offset
+            self.query, self.loader, "", offset
         )
 
     def _add_hit_row(self, hit: dict) -> None:
@@ -263,14 +201,28 @@ class ModpackDialog(_ModrinthSearchBase):
     ) -> tuple[str, str | None]:
         import minecraft_launcher_lib as mcl
 
-        versions_data = self.modrinth.versions(
-            project_id, self.loader, self.version
-        )
+        versions_data = self.modrinth.versions(project_id, self.loader)
         if not versions_data:
             raise ModrinthError(project_id)
 
-        latest = versions_data[0]
-        version_id = latest["id"]
+        # Find the latest version (first in list is already sorted by date desc)
+        # that has the highest game version
+        best_version = None
+        best_game_version = None
+        for v in versions_data:
+            game_versions = v.get("game_versions", [])
+            if not game_versions:
+                continue
+            # Take the first/highest game version for this modpack version
+            gv = game_versions[0]
+            if best_version is None or gv > best_game_version:
+                best_version = v
+                best_game_version = gv
+
+        if best_version is None:
+            best_version = versions_data[0]
+
+        version_id = best_version["id"]
         self.modrinth.get_version_data(version_id)
 
         safe_name = (
