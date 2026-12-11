@@ -700,6 +700,24 @@ class ModpackDialog(Adw.Window):
         box.append(scroll)
         box.append(paginator)
 
+        self.status_spinner = Adw.Spinner(
+            visible=False, width_request=20, height_request=20
+        )
+        self.status_label = Gtk.Label(
+            label="", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
+        )
+        self.status_label.add_css_class("dim-label")
+        status_box = Gtk.Box(
+            spacing=8,
+            margin_top=6,
+            margin_start=6,
+            margin_end=6,
+            margin_bottom=6,
+        )
+        status_box.append(self.status_spinner)
+        status_box.append(self.status_label)
+        box.append(status_box)
+
         content = Adw.ToolbarView()
         content.add_top_bar(header)
         content.set_content(box)
@@ -815,6 +833,8 @@ class ModpackDialog(Adw.Window):
             self.list_box.append(row)
 
     def _install(self, project_id: str) -> None:
+        self.status_spinner.set_visible(True)
+        self.status_label.set_text("Preparing…")
         run_async(
             lambda: self._create_profile_from_modpack(project_id),
             self._created,
@@ -823,6 +843,22 @@ class ModpackDialog(Adw.Window):
     def _create_profile_from_modpack(self, project_id: str) -> str:
         """Create profile from modpack: download and install mrpack version."""
         import minecraft_launcher_lib as mcl
+        from gi.repository import GLib
+
+        def set_status(text: str) -> None:
+            GLib.idle_add(self.status_label.set_text, text)
+
+        def set_progress(value: int) -> None:
+            pass
+
+        def set_max(max_val: int) -> None:
+            pass
+
+        callback = {
+            "setStatus": set_status,
+            "setProgress": set_progress,
+            "setMax": set_max,
+        }
 
         versions_data = self.modrinth.versions(
             project_id, self.loader, self.version
@@ -848,13 +884,20 @@ class ModpackDialog(Adw.Window):
             project_id, version_id, directory
         )
 
-        mcl.mrpack.install_mrpack(mrpack_path, directory)
+        mc_dir = str(self.service.root)
+        modpack_dir = str(directory)
+        mcl.mrpack.install_mrpack(mrpack_path, mc_dir, modpack_dir, callback)
 
         return profile_name
 
     def _created(
         self, profile_name: str | None, error: Exception | None
     ) -> None:
-        if not error and profile_name:
+        self.status_spinner.set_visible(False)
+        self.status_label.set_text("")
+        if error:
+            self.status_label.set_text(f"Error: {error}")
+            return
+        if profile_name:
             self.on_created(profile_name)
             self.close()
