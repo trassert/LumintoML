@@ -839,11 +839,15 @@ class ModpackDialog(Adw.Window):
         self.status_spinner.set_visible(True)
         self.status_label.set_text(f"Installing {project_title}…")
         run_async(
-            lambda: self._create_profile_from_modpack(project_id),
+            lambda: self._create_profile_from_modpack(
+                project_id, project_title
+            ),
             self._created,
         )
 
-    def _create_profile_from_modpack(self, project_id: str) -> str:
+    def _create_profile_from_modpack(
+        self, project_id: str, project_title: str
+    ) -> str:
         """Create profile from modpack: download and install mrpack version."""
         import minecraft_launcher_lib as mcl
         from gi.repository import GLib
@@ -872,9 +876,9 @@ class ModpackDialog(Adw.Window):
         latest = versions_data[0]
         version_id = latest["id"]
 
-        version_data = self.modrinth.get_version_data(version_id)
+        self.modrinth.get_version_data(version_id)
 
-        profile_name = version_data.get("name", project_id)
+        profile_name = project_title
         profile_name = "".join(
             c for c in profile_name if c not in "/\\"
         ).strip()
