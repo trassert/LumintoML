@@ -1,0 +1,96 @@
+"""Bottom action bar widget."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Pango", "1.0")
+
+from gi.repository import Adw, Gtk, Pango  # noqa: E402
+
+from modules import config  # noqa: E402
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+
+class ActionBar(Gtk.Box):
+    """Floating island: status, progress, folder and one primary action."""
+
+    def __init__(
+        self, on_folder: Callable, on_install: Callable, on_play: Callable
+    ):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.add_css_class("island")
+
+        self.progress = Gtk.ProgressBar(visible=False)
+        self.progress.add_css_class("osd")
+
+        self.spinner = Adw.Spinner(
+            visible=False,
+            width_request=config.cfg.layout.spinner_size,
+            height_request=config.cfg.layout.spinner_size,
+        )
+        self.status = Gtk.Label(
+            label="Ready",
+            xalign=0,
+            hexpand=True,
+            ellipsize=Pango.EllipsizeMode.END,
+        )
+        self.status.add_css_class("dim-label")
+
+        self.folder = Gtk.Button(
+            icon_name=config.cfg.icons.folder_open,
+            tooltip_text="Open instance folder",
+            valign=Gtk.Align.CENTER,
+        )
+        self.folder.add_css_class("circular")
+
+        self.install = Gtk.Button(
+            label="Install", icon_name=config.cfg.icons.download
+        )
+        self.install.add_css_class("pill")
+        self.install.add_css_class("suggested-action")
+
+        self.play = Gtk.Button(
+            label="Play", icon_name=config.cfg.icons.play, visible=False
+        )
+        self.play.add_css_class("pill")
+        self.play.add_css_class("suggested-action")
+
+        self.folder.connect("clicked", lambda *_: on_folder())
+        self.install.connect("clicked", lambda *_: on_install())
+        self.play.connect("clicked", lambda *_: on_play())
+
+        row = Gtk.Box(
+            spacing=config.cfg.layout.bar_spacing, valign=Gtk.Align.CENTER
+        )
+        row.append(self.spinner)
+        row.append(self.status)
+        row.append(self.folder)
+        row.append(self.install)
+        row.append(self.play)
+
+        self.append(self.progress)
+        self.append(row)
+
+    def set_ready(self, ready: bool) -> None:
+        self.play.set_visible(ready)
+        self.install.set_visible(not ready)
+
+    def set_status(self, text: str) -> None:
+        if self.status.get_text() != text:
+            self.status.set_text(text)
+
+    def set_busy(self, busy: bool, with_progress: bool) -> None:
+        self.spinner.set_visible(busy)
+        self.progress.set_visible(busy and with_progress)
+        if busy and with_progress:
+            self.progress.set_fraction(0.0)
+
+    def set_progress(self, value: int, maximum: int) -> None:
+        self.progress.set_fraction(value / maximum if maximum > 0 else 0.0)

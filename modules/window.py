@@ -15,16 +15,14 @@ from gi.repository import (  # noqa: E402
 )
 
 from modules import config  # noqa: E402
+from modules.account_button import AccountButton  # noqa: E402
+from modules.action_bar import ActionBar  # noqa: E402
 from modules.data import MinecraftService, UserManager  # noqa: E402
+from modules.instance_page import InstancePage  # noqa: E402
+from modules.modpack_dialog import ModpackDialog  # noqa: E402
+from modules.modrinth_dialog import ModrinthDialog  # noqa: E402
+from modules.sidebar import ProfileSidebar  # noqa: E402
 from modules.utils import ask_name, open_folder, run_async, wrap  # noqa: E402
-from modules.widgets import (  # noqa: E402
-    AccountButton,
-    ActionBar,
-    InstancePage,
-    ModpackDialog,
-    ModrinthDialog,
-    ProfileSidebar,
-)
 
 CSS = """
 .island {
