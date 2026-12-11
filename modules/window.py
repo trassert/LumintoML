@@ -37,7 +37,6 @@ CSS = """
 
 .search-scroll,
 .content-scroll {
-    background: @card_bg_color;
     color: @card_fg_color;
     border-bottom-left-radius: 12px;
     border-bottom-right-radius: 12px;
