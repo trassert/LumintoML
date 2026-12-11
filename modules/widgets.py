@@ -76,15 +76,18 @@ class ProfileSidebar(Gtk.Box):
 
     def _actions_menu(self, name: str) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        popover = Gtk.Popover(child=box)
         for label, callback in (
             ("Rename", self.on_rename),
             ("Delete", self.on_delete),
         ):
             button = Gtk.Button(label=label)
             button.add_css_class("flat")
-            button.connect("clicked", lambda *_b, c=callback: c(name))
+            button.connect(
+                "clicked",
+                lambda *_b, c=callback, p=popover: (c(name), p.popdown()),
+            )
             box.append(button)
-        popover = Gtk.Popover(child=box)
         button = Gtk.MenuButton(
             icon_name=config.cfg.icons.menu, tooltip_text="Profile actions"
         )
@@ -389,6 +392,8 @@ class InstancePage(Gtk.Box):
         self.install_id: str | None = None
         self.installed = False
         self.on_loader_changed = on_loader_changed
+        self.on_version_changed = on_version_changed
+        self.on_add_mod = on_add_mod
         self._current_mods_sig: tuple = ()
 
         self.switcher = Adw.ToggleGroup(
@@ -402,8 +407,13 @@ class InstancePage(Gtk.Box):
             self.switcher.add(toggle)
         self.switcher.set_active_name(config.cfg.loaders.vanilla)
         self.switcher.connect(
-            "notify::active-name", self._on_loader_changed, on_loader_changed
+            "notify::active-name",
+            lambda *_: self._on_loader_changed(on_loader_changed),
         )
+
+    def set_loader(self, loader: str) -> None:
+        """Set the active loader programmatically."""
+        self.switcher.set_active_name(loader)
 
         self.version_row = Adw.ComboRow(title="Minecraft version")
         self.version_row.set_model(Gtk.StringList.new([]))
@@ -413,7 +423,7 @@ class InstancePage(Gtk.Box):
         self.version_row.set_enable_search(True)
         self.version_row.set_sensitive(False)
         self.version_row.connect(
-            "notify::selected", lambda *_: on_version_changed()
+            "notify::selected", lambda *_: self.on_version_changed()
         )
 
         self.state_icon = Gtk.Image.new_from_icon_name(
@@ -436,7 +446,7 @@ class InstancePage(Gtk.Box):
             valign=Gtk.Align.CENTER,
         )
         self.add_mod_btn.add_css_class("flat")
-        self.add_mod_btn.connect("clicked", lambda *_: on_add_mod())
+        self.add_mod_btn.connect("clicked", lambda *_: self.on_add_mod())
         self.mods_row.add_suffix(self.add_mod_btn)
         self._mod_rows: list[Adw.ActionRow] = []
 
@@ -447,9 +457,7 @@ class InstancePage(Gtk.Box):
         self.append(self.switcher)
         self.append(group)
 
-    def _on_loader_changed(
-        self, _group, _pspec, on_loader_changed: Callable
-    ) -> None:
+    def _on_loader_changed(self, on_loader_changed: Callable) -> None:
         self.loader = (
             self.switcher.get_active_name() or config.cfg.loaders.vanilla
         )
@@ -919,11 +927,23 @@ class ModpackDialog(Adw.Window):
         )
 
         try:
-            mc_dir = str(self.service.root)
-            modpack_dir = str(directory)
+            profile_dir = str(directory)
             mcl.mrpack.install_mrpack(
-                mrpack_path, mc_dir, modpack_dir, callback
+                mrpack_path, profile_dir, profile_dir, callback
             )
+            index = self.modrinth.read_modpack_index(mrpack_path)
+            deps = index.get("dependencies", {})
+            loader = "vanilla"
+            for key in ("fabric-loader", "quilt-loader", "forge", "neoforge"):
+                if key in deps:
+                    loader = {
+                        "fabric-loader": "fabric",
+                        "quilt-loader": "quilt",
+                        "forge": "forge",
+                        "neoforge": "neoforge",
+                    }[key]
+                    break
+            self.service.set_profile_loader(profile_name, loader)
         finally:
             if mrpack_path.exists():
                 mrpack_path.unlink()

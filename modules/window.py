@@ -34,6 +34,16 @@ CSS = """
     padding: 10px 12px;
     box-shadow: 0 4px 16px alpha(black, 0.22), 0 0 0 1px alpha(@card_fg_color, 0.08);
 }
+
+navigation-sidebar {
+    border-radius: 0;
+}
+
+menu-button.flat:checked,
+menu-button.flat:hover {
+    border-radius: 4px;
+    background: alpha(@card_fg_color, 0.1);
+}
 """
 
 
@@ -188,7 +198,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         profile = self.profiles.selected()
         loader = self.service.get_profile_loader(profile)
         if profile and loader != self.page.loader:
-            self.page.switcher.set_active_name(loader)
+            self.page.set_loader(loader)
         else:
             self.refresh_state()
 
@@ -357,6 +367,7 @@ class LauncherWindow(Adw.ApplicationWindow):
                 and new_name not in self.service.profiles()
             ),
             lambda new_name: self._rename_profile(name, new_name),
+            initial_value=name,
         )
 
     def _rename_profile(self, old_name: str, new_name: str) -> None:

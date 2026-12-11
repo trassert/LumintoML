@@ -55,9 +55,12 @@ def ask_name(
     action: str,
     validate: Callable[[str], bool],
     on_accept: Callable[[str], None],
+    initial_value: str = "",
 ) -> None:
     """Show a name prompt with a validated suggested response."""
     entry = Gtk.Entry(placeholder_text=heading, activates_default=True)
+    if initial_value:
+        entry.set_text(initial_value)
     dialog = Adw.AlertDialog(heading=heading, body=body)
     dialog.set_extra_child(entry)
     dialog.add_response("cancel", "Cancel")
