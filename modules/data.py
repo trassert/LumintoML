@@ -8,14 +8,7 @@ from pathlib import Path
 
 import minecraft_launcher_lib as mcl
 
-from modules.config import (
-    DEFAULT_USERNAME,
-    OFFLINE_TOKEN,
-    OFFLINE_UUID,
-    PROFILE_MARKER,
-    VANILLA,
-    cfg,
-)
+from modules import config
 
 
 class UserManager:
@@ -35,7 +28,7 @@ class UserManager:
         except (OSError, ValueError):
             pass
         if not self.users:
-            self.users = [{"name": cfg.get("username") or DEFAULT_USERNAME}]
+            self.users = [{"name": config.cfg.get("username") or config.cfg.offline.default_username}]
         if self.active not in self.names():
             self.active = self.users[0]["name"]
 
@@ -65,7 +58,7 @@ class UserManager:
         self.save()
 
     def remove(self, name: str) -> None:
-        self.users = [u for u in self.users if u["name"] != name] or [{"name": DEFAULT_USERNAME}]
+        self.users = [u for u in self.users if u["name"] != name] or [{"name": config.cfg.offline.default_username}]
         if self.active not in self.names():
             self.active = self.users[0]["name"]
         self.save()
@@ -81,7 +74,7 @@ class MinecraftService:
 
     @staticmethod
     def default_root() -> Path:
-        configured = cfg.get("minecraft_directory")
+        configured = config.cfg.get("minecraft_directory")
         return Path(configured) if configured else Path(mcl.utils.get_minecraft_directory())
 
     def directory_for(self, profile: str) -> Path:
@@ -90,12 +83,12 @@ class MinecraftService:
     def profiles(self) -> list[str]:
         if not self.root.is_dir():
             return []
-        return sorted(p.name for p in self.root.iterdir() if (p / PROFILE_MARKER).is_file())
+        return sorted(p.name for p in self.root.iterdir() if (p / config.cfg.files.profile_marker).is_file())
 
     def create_profile(self, name: str) -> None:
         directory = self.directory_for(name)
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / PROFILE_MARKER).touch()
+        (directory / config.cfg.files.profile_marker).touch()
 
     def installed(self, profile: str) -> set[str]:
         try:
@@ -114,7 +107,7 @@ class MinecraftService:
     def versions_for(self, loader: str) -> list[str]:
         """Minecraft versions the loader supports, newest first."""
         releases = self.releases()
-        if loader == VANILLA:
+        if loader == config.cfg.loaders.vanilla:
             return releases
         if loader not in self._supported:
             supported = set(mcl.mod_loader.get_mod_loader(loader).get_minecraft_versions(True))
@@ -123,7 +116,7 @@ class MinecraftService:
 
     def resolve(self, loader: str, version: str) -> tuple[str, str | None]:
         """Return (install id, latest loader version) for the selection."""
-        if loader == VANILLA:
+        if loader == config.cfg.loaders.vanilla:
             return version, None
         mod_loader = mcl.mod_loader.get_mod_loader(loader)
         loader_version = mod_loader.get_latest_loader_version(version)
@@ -132,8 +125,8 @@ class MinecraftService:
     def install(self, profile: str, version: str, loader: str, loader_version: str | None, callback: dict) -> str:
         directory = self.directory_for(profile)
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / PROFILE_MARKER).touch()
-        if loader == VANILLA:
+        (directory / config.cfg.files.profile_marker).touch()
+        if loader == config.cfg.loaders.vanilla:
             mcl.install.install_minecraft_version(version, str(directory), callback=callback)
             return version
         return mcl.mod_loader.get_mod_loader(loader).install(
@@ -143,8 +136,8 @@ class MinecraftService:
     def launch(self, profile: str, install_id: str, user: dict) -> None:
         options = {
             "username": user["name"],
-            "uuid": user.get("uuid") or OFFLINE_UUID,
-            "token": user.get("token") or OFFLINE_TOKEN,
+            "uuid": user.get("uuid") or config.cfg.offline.uuid,
+            "token": user.get("token") or config.cfg.offline.token,
         }
         directory = self.directory_for(profile)
         command = mcl.command.get_minecraft_command(install_id, str(directory), options)

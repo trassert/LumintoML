@@ -1,0 +1,50 @@
+app:
+  id: com.example.MinecraftLauncher
+  name: Minecraft Launcher
+
+files:
+  profile_marker: .pythongi
+  users_file: launcher_users.json
+
+window:
+  size: [820, 560]
+  sidebar_min_width: 200
+  sidebar_max_width: 260
+  collapse_breakpoint: "max-width: 620sp"
+  island_max_width: 560
+
+layout:
+  content_max_width: 560
+  content_spacing: 24
+  content_margin: 24
+  bar_spacing: 12
+  toast_timeout: 3
+  avatar_header: 22
+  avatar_row: 32
+  popover_width: 260
+  spinner_size: 16
+  nick_max_width: 12
+
+loaders:
+  vanilla: vanilla
+  list:
+    - [vanilla, Vanilla]
+    - [fabric, Fabric]
+    - [forge, Forge]
+    - [neoforge, NeoForge]
+
+icons:
+  sidebar_show: sidebar-show-symbolic
+  sidebar_hide: sidebar-hide-symbolic
+  folder: folder-symbolic
+  folder_open: folder-open-symbolic
+  download: folder-download-symbolic
+  play: media-playback-start-symbolic
+  add: list-add-symbolic
+  remove: user-trash-symbolic
+  check: object-select-symbolic
+
+offline:
+  uuid: 00000000-0000-0000-0000-000000000000
+  token: "0"
+  default_username: Player

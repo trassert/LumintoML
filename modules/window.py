@@ -2,33 +2,35 @@
 
 from __future__ import annotations
 
-import sys
-
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, GLib, Gtk, Gdk
 
-from modules.config import (
-    APP_ID,
-    APP_NAME,
-    COLLAPSE_BREAKPOINT,
-    CONTENT_MAX_WIDTH,
-    ICON_FOLDER,
-    ICON_SIDEBAR_HIDE,
-    ICON_SIDEBAR_SHOW,
-    SIDEBAR_MAX_WIDTH,
-    SIDEBAR_MIN_WIDTH,
-    TOAST_TIMEOUT,
-    USERS_FILE,
-    WINDOW_SIZE,
-)
+from modules import config
 from modules.data import MinecraftService, UserManager
 from modules.utils import ask_name, open_folder, run_async, wrap
 from modules.widgets import AccountButton, ActionBar, InstancePage, ProfileSidebar
 
+CSS = """
+.island {
+    background: @card_bg_color;
+    color: @card_fg_color;
+    border-radius: 22px;
+    padding: 10px 12px;
+    box-shadow: 0 4px 16px alpha(black, 0.22), 0 0 0 1px alpha(@card_fg_color, 0.08);
+}
+"""
+
+
+def load_css() -> None:
+    provider = Gtk.CssProvider()
+    provider.load_from_string(CSS)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
 
 class LauncherWindow(Adw.ApplicationWindow):
     """Main window: sidebar + instance page + action bar."""
@@ -44,15 +46,17 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         self.profiles = ProfileSidebar(self.refresh_state, self.new_profile)
 
-        self.set_default_size(*WINDOW_SIZE)
-        self.set_title(APP_NAME)
+        self.set_default_size(*config.cfg.window.size)
+        self.set_title(config.cfg.app.name)
+
+        self.connect("close-request", lambda *_: self.get_application().quit())
 
         self.page = InstancePage(self.on_selection_changed)
         self.actions = ActionBar(self.open_instance_folder, self.install_clicked, self.play_clicked)
         self.accounts = AccountButton(users)
 
-        self.title_widget = Adw.WindowTitle(title=APP_NAME)
-        self.sidebar_toggle = Gtk.Button(icon_name=ICON_SIDEBAR_HIDE, tooltip_text="Toggle profiles")
+        self.title_widget = Adw.WindowTitle(title=config.cfg.app.name, subtitle="")
+        self.sidebar_toggle = Gtk.Button(icon_name=config.cfg.icons.sidebar_hide, tooltip_text="Toggle profiles")
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
 
@@ -61,7 +65,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         header.pack_end(self.accounts)
 
         empty = Adw.StatusPage(
-            icon_name=ICON_FOLDER, title="No profile selected",
+            icon_name=config.cfg.icons.folder, title="No profile selected",
             description="Create a profile to install and launch Minecraft.",
         )
         empty_button = Gtk.Button(label="New Profile", halign=Gtk.Align.CENTER)
@@ -70,30 +74,34 @@ class LauncherWindow(Adw.ApplicationWindow):
         empty_button.connect("clicked", lambda *_: self.new_profile())
         empty.set_child(empty_button)
 
-        scroll = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=CONTENT_MAX_WIDTH, child=self.page), vexpand=True)
+        scroll = Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=config.cfg.layout.content_max_width, child=self.page), vexpand=True)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         self.stack = Gtk.Stack()
         self.stack.add_named(empty, "empty")
         self.stack.add_named(scroll, "main")
 
+        island = Adw.Clamp(
+            maximum_size=config.cfg.window.island_max_width, child=self.actions,
+            margin_start=12, margin_end=12, margin_top=6, margin_bottom=12,
+        )
         content = Adw.ToolbarView()
         content.add_top_bar(header)
         content.set_content(self.stack)
-        content.add_bottom_bar(self.actions)
-        content.set_bottom_bar_style(Adw.ToolbarStyle.RAISED)
+        content.add_bottom_bar(island)
+        content.set_bottom_bar_style(Adw.ToolbarStyle.FLAT)
 
         self.split = Adw.OverlaySplitView(
             sidebar=wrap(self.profiles),
             content=content,
-            min_sidebar_width=SIDEBAR_MIN_WIDTH,
-            max_sidebar_width=SIDEBAR_MAX_WIDTH,
+            min_sidebar_width=config.cfg.window.sidebar_min_width,
+            max_sidebar_width=config.cfg.window.sidebar_max_width,
             pin_sidebar=True,
         )
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
 
-        breakpoint = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(COLLAPSE_BREAKPOINT))
+        breakpoint = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(config.cfg.window.collapse_breakpoint))
         breakpoint.add_setter(self.split, "collapsed", True)
         breakpoint.connect("apply", lambda *_: self.split.set_show_sidebar(False))
         breakpoint.connect("unapply", lambda *_: self.split.set_show_sidebar(self._sidebar_pinned))
@@ -105,11 +113,11 @@ class LauncherWindow(Adw.ApplicationWindow):
 
 
     def toast(self, text: str) -> None:
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=TOAST_TIMEOUT))
+        self.toasts.add_toast(Adw.Toast(title=text, timeout=config.cfg.layout.toast_timeout))
 
     def _sync_toggle_icon(self, *_args) -> None:
         shown = self.split.get_show_sidebar()
-        self.sidebar_toggle.set_icon_name(ICON_SIDEBAR_HIDE if shown else ICON_SIDEBAR_SHOW)
+        self.sidebar_toggle.set_icon_name(config.cfg.icons.sidebar_hide if shown else config.cfg.icons.sidebar_show)
 
     def toggle_sidebar(self, _button) -> None:
         shown = not self.split.get_show_sidebar()
@@ -156,7 +164,9 @@ class LauncherWindow(Adw.ApplicationWindow):
                 install_id = None
         ready = bool(install_id) and install_id in self.installed_ids
 
-        self.title_widget.set_subtitle(profile or "")
+        title = profile or config.cfg.app.name
+        if self.title_widget.get_title() != title:
+            self.title_widget.set_title(title)
         self.stack.set_visible_child_name("main" if profile else "empty")
         self.page.set_state(version, install_id, ready, loading=not self.page.version_row.get_sensitive())
         self.actions.folder.set_sensitive(bool(profile))
@@ -243,9 +253,8 @@ class LauncherApp(Adw.Application):
         self.connect("activate", self.on_activate)
 
     def on_activate(self, app: Adw.Application) -> None:
+        load_css()
         root = MinecraftService.default_root()
-        LauncherWindow(MinecraftService(root), UserManager(root / USERS_FILE), application=app).present()
+        LauncherWindow(MinecraftService(root), UserManager(root / config.cfg.files.users_file), application=app).present()
 
 
-if __name__ == "__main__":
-    LauncherApp(application_id=APP_ID).run(sys.argv)

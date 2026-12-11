@@ -12,26 +12,7 @@ gi.require_version("Pango", "1.0")
 
 from gi.repository import Adw, Gtk, Pango
 
-from modules.config import (
-    AVATAR_HEADER,
-    AVATAR_ROW,
-    BAR_SPACING,
-    CONTENT_MARGIN,
-    CONTENT_SPACING,
-    ICON_ADD,
-    ICON_CHECK,
-    ICON_DOWNLOAD,
-    ICON_FOLDER,
-    ICON_FOLDER_OPEN,
-    ICON_PLAY,
-    ICON_REMOVE,
-    LOADER_NAMES,
-    LOADERS,
-    NICK_MAX_WIDTH,
-    POPOVER_WIDTH,
-    SPINNER_SIZE,
-    VANILLA,
-)
+from modules import config
 from modules.data import UserManager
 from modules.utils import ask_name
 
@@ -48,7 +29,7 @@ class ProfileSidebar(Gtk.Box):
         self.list.set_placeholder(placeholder)
         self.list.connect("selected-rows-changed", lambda *_: on_selected())
 
-        new_button = Gtk.Button(icon_name=ICON_ADD, tooltip_text="New profile")
+        new_button = Gtk.Button(icon_name=config.cfg.icons.add, tooltip_text="New profile")
         new_button.add_css_class("flat")
         new_button.connect("clicked", lambda *_: on_new())
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Profiles"))
@@ -68,7 +49,7 @@ class ProfileSidebar(Gtk.Box):
         self.list.remove_all()
         for name in names:
             row = Adw.ActionRow(title=name)
-            row.add_prefix(Gtk.Image.new_from_icon_name(ICON_FOLDER))
+            row.add_prefix(Gtk.Image.new_from_icon_name(config.cfg.icons.folder))
             self.list.append(row)
             if name == previous:
                 self.list.select_row(row)
@@ -81,8 +62,8 @@ class AccountButton(Gtk.MenuButton):
         super().__init__(tooltip_text="Account")
         self.users = users
         self.add_css_class("flat")
-        self.avatar = Adw.Avatar(size=AVATAR_HEADER, show_initials=True)
-        self.nick = Gtk.Label(max_width_chars=NICK_MAX_WIDTH, ellipsize=Pango.EllipsizeMode.END)
+        self.avatar = Adw.Avatar(size=config.cfg.layout.avatar_header, show_initials=True)
+        self.nick = Gtk.Label(max_width_chars=config.cfg.layout.nick_max_width, ellipsize=Pango.EllipsizeMode.END)
         child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         child.append(self.avatar)
         child.append(self.nick)
@@ -106,12 +87,12 @@ class AccountButton(Gtk.MenuButton):
             orientation=Gtk.Orientation.VERTICAL, spacing=6,
             margin_top=6, margin_bottom=6, margin_start=6, margin_end=6,
         )
-        box.set_size_request(POPOVER_WIDTH, -1)
+        box.set_size_request(config.cfg.layout.popover_width, -1)
         listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         listing.add_css_class("boxed-list")
         for name in self.users.names():
             listing.append(self._build_row(name))
-        add_button = Gtk.Button(label="Add account", icon_name=ICON_ADD)
+        add_button = Gtk.Button(label="Add account", icon_name=config.cfg.icons.add)
         add_button.add_css_class("flat")
         add_button.connect("clicked", self._on_add)
         box.append(listing)
@@ -121,16 +102,16 @@ class AccountButton(Gtk.MenuButton):
     def _build_row(self, name: str) -> Adw.ActionRow:
         active = name == self.users.active
         row = Adw.ActionRow(title=name)
-        row.add_prefix(Adw.Avatar(size=AVATAR_ROW, show_initials=True, text=name))
+        row.add_prefix(Adw.Avatar(size=config.cfg.layout.avatar_row, show_initials=True, text=name))
         if active:
-            mark = Gtk.Image.new_from_icon_name(ICON_CHECK)
+            mark = Gtk.Image.new_from_icon_name(config.cfg.icons.check)
             mark.add_css_class("accent")
             row.add_suffix(mark)
         else:
             row.set_activatable(True)
             row.connect("activated", self._on_select, name)
         if len(self.users.users) > 1:
-            remove = Gtk.Button(icon_name=ICON_REMOVE, tooltip_text="Remove", valign=Gtk.Align.CENTER)
+            remove = Gtk.Button(icon_name=config.cfg.icons.remove, tooltip_text="Remove", valign=Gtk.Align.CENTER)
             remove.add_css_class("flat")
             remove.connect("clicked", self._on_remove, name)
             row.add_suffix(remove)
@@ -164,36 +145,40 @@ class InstancePage(Gtk.Box):
 
     def __init__(self, on_change: Callable):
         super().__init__(
-            orientation=Gtk.Orientation.VERTICAL, spacing=CONTENT_SPACING,
-            margin_top=CONTENT_MARGIN, margin_bottom=CONTENT_MARGIN,
+            orientation=Gtk.Orientation.VERTICAL, spacing=config.cfg.layout.content_spacing,
+            margin_top=config.cfg.layout.content_margin, margin_bottom=config.cfg.layout.content_margin,
             margin_start=12, margin_end=12,
         )
-        self.loader = VANILLA
+        self.loader = config.cfg.loaders.vanilla
         self.version: str | None = None
         self.install_id: str | None = None
         self.installed = False
 
         self.switcher = Adw.ToggleGroup(homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER)
         self.switcher.add_css_class("round")
-        for loader_id, title in LOADERS:
+        for loader_id, title in config.cfg.loaders.list:
             toggle = Adw.Toggle()
             toggle.set_name(loader_id)
             toggle.set_label(title)
             self.switcher.add(toggle)
-        self.switcher.set_active_name(VANILLA)
+        self.switcher.set_active_name(config.cfg.loaders.vanilla)
         self.switcher.connect("notify::active-name", self._on_loader_changed, on_change)
 
-        self.version_row = Adw.ComboRow(title="Minecraft version", subtitle="Loading…")
+        # Без subtitle: загрузчик и так виден в переключателе
+        self.version_row = Adw.ComboRow(title="Minecraft version")
         self.version_row.set_model(Gtk.StringList.new([]))
         self.version_row.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         self.version_row.set_enable_search(True)
         self.version_row.set_sensitive(False)
         self.version_row.connect("notify::selected", lambda *_: on_change())
 
-        self.state_row = Adw.ActionRow(title="Status", subtitle="—")
-        self.state_row.add_css_class("property")
-        self.state_icon = Gtk.Image.new_from_icon_name(ICON_DOWNLOAD)
+
+        self.state_icon = Gtk.Image.new_from_icon_name(config.cfg.icons.download)
+        self.state_label = Gtk.Label(xalign=1, ellipsize=Pango.EllipsizeMode.END, label="—")
+        self.state_label.add_css_class("dim-label")
+        self.state_row = Adw.ActionRow(title="Status")
         self.state_row.add_prefix(self.state_icon)
+        self.state_row.add_suffix(self.state_label)
 
         group = Adw.PreferencesGroup()
         group.add(self.version_row)
@@ -202,7 +187,7 @@ class InstancePage(Gtk.Box):
         self.append(group)
 
     def _on_loader_changed(self, _group, _pspec, on_change: Callable) -> None:
-        self.loader = self.switcher.get_active_name() or VANILLA
+        self.loader = self.switcher.get_active_name() or config.cfg.loaders.vanilla
         on_change()
 
     def set_versions(self, loader: str, versions: list[str], preferred: str | None) -> None:
@@ -210,63 +195,70 @@ class InstancePage(Gtk.Box):
             return
         self.version_row.set_model(Gtk.StringList.new(versions))
         self.version_row.set_sensitive(bool(versions))
-        index = versions.index(preferred) if preferred in versions else 0
         if versions:
-            self.version_row.set_selected(index)
+            self.version_row.set_selected(versions.index(preferred) if preferred in versions else 0)
 
     def set_state(self, version: str | None, install_id: str | None, installed: bool, loading: bool) -> None:
         self.version, self.install_id, self.installed = version, install_id, installed
         if loading:
-            text, icon = "Loading versions…", ICON_DOWNLOAD
+            text, icon = "Loading versions…", config.cfg.icons.download
         elif not version:
-            text, icon = "No version available", ICON_DOWNLOAD
+            text, icon = "No version available", config.cfg.icons.download
         elif installed:
-            text, icon = f"Ready to play · {install_id}", ICON_CHECK
+            text, icon = f"Ready to play · {install_id}", config.cfg.icons.check
         else:
-            text, icon = f"Not installed · {install_id}", ICON_DOWNLOAD
-        self.state_row.set_subtitle(text)
+            text, icon = f"Not installed · {install_id}", config.cfg.icons.download
+        if self.state_label.get_text() != text:
+            self.state_label.set_text(text)
         self.state_icon.set_from_icon_name(icon)
-        self.version_row.set_subtitle(LOADER_NAMES[self.loader])
+        self.state_label.remove_css_class("success")
+        if installed and not loading:
+            self.state_label.add_css_class("success")
 
 
 class ActionBar(Gtk.Box):
-    """Bottom bar: progress, status, folder, install and play buttons."""
+    """Floating island: status, progress, folder and one primary action."""
 
     def __init__(self, on_folder: Callable, on_install: Callable, on_play: Callable):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self.add_css_class("toolbar")
-        self.progress = Gtk.ProgressBar(visible=False, margin_start=12, margin_end=12)
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=BAR_SPACING,
-                      margin_start=6, margin_end=6, margin_top=6, margin_bottom=6)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.add_css_class("island")
 
-        self.spinner = Adw.Spinner(visible=False, width_request=SPINNER_SIZE, height_request=SPINNER_SIZE)
-        self.status = Gtk.Label(label="Ready", xalign=0, hexpand=True)
-        self.status.set_ellipsize(Pango.EllipsizeMode.END)
-        self.status.add_css_class("caption")
-        text_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
-        text_box.append(self.spinner)
-        text_box.append(self.status)
+        self.progress = Gtk.ProgressBar(visible=False)
+        self.progress.add_css_class("osd")
 
-        self.folder = Gtk.Button(icon_name=ICON_FOLDER_OPEN, tooltip_text="Open instance folder")
-        self.folder.add_css_class("flat")
-        self.install = Gtk.Button(label="Install", icon_name=ICON_DOWNLOAD)
+        self.spinner = Adw.Spinner(visible=False, width_request=config.cfg.layout.spinner_size, height_request=config.cfg.layout.spinner_size)
+        self.status = Gtk.Label(label="Ready", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+        self.status.add_css_class("dim-label")
+
+        self.folder = Gtk.Button(icon_name=config.cfg.icons.folder_open, tooltip_text="Open instance folder", valign=Gtk.Align.CENTER)
+        self.folder.add_css_class("circular")
+        self.install = Gtk.Button(label="Install", icon_name=config.cfg.icons.download)
         self.install.add_css_class("pill")
-        self.play = Gtk.Button(label="Play", icon_name=ICON_PLAY)
+        self.install.add_css_class("suggested-action")
+        self.play = Gtk.Button(label="Play", icon_name=config.cfg.icons.play, visible=False)
         self.play.add_css_class("pill")
         self.play.add_css_class("suggested-action")
         self.folder.connect("clicked", lambda *_: on_folder())
         self.install.connect("clicked", lambda *_: on_install())
         self.play.connect("clicked", lambda *_: on_play())
 
-        row.append(text_box)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=config.cfg.layout.bar_spacing, valign=Gtk.Align.CENTER)
+        row.append(self.spinner)
+        row.append(self.status)
         row.append(self.folder)
         row.append(self.install)
         row.append(self.play)
         self.append(self.progress)
         self.append(row)
 
+    def set_ready(self, ready: bool) -> None:
+        """Показывает «Play», если версия установлена, иначе «Install»."""
+        self.play.set_visible(ready)
+        self.install.set_visible(not ready)
+
     def set_status(self, text: str) -> None:
-        self.status.set_text(text)
+        if self.status.get_text() != text:
+            self.status.set_text(text)
 
     def set_busy(self, busy: bool, with_progress: bool) -> None:
         self.spinner.set_visible(busy)
