@@ -12,6 +12,7 @@ description: Core project rules for all AI assistants
 - **Be brief.** Answer briefly and to the point.
 - **Diagnose first, then fix.** Do not change working code for the sake of a hypothetical bug fix that has not been reproduced or confirmed. 
 - Don't add `queue_draw()`, `queue_resize()`, `queue_allocate()`.
+- **Do not use LRU cache.**
 
 **Commit style:**
 - feat: feature
@@ -32,5 +33,11 @@ some_magic_value: 10
 ```
 ```python
 from . import config
+
 print(config.cfg.some_magic_value)
 ```
+
+**After changes:**
+- `ruff check --fix` and fix problems that were not resolved automatically
+- `ruff format`
+- make a commit with commit style
