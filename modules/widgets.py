@@ -384,6 +384,7 @@ class InstancePage(Gtk.Box):
         )
         self.version_row.set_enable_search(True)
         self.version_row.set_sensitive(False)
+        self.version_row.connect("notify::selected", self._on_version_changed)
         self.version_row.connect(
             "notify::selected", lambda *_: on_version_changed()
         )
@@ -651,6 +652,7 @@ class ModpackDialog(Adw.Window):
         )
         self.version_row.set_enable_search(True)
         self.version_row.set_sensitive(False)
+        self.version_row.connect("notify::selected", self._on_version_changed)
 
         self.list_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.list_box.add_css_class("boxed-list")
@@ -693,6 +695,12 @@ class ModpackDialog(Adw.Window):
     def _on_loader_changed(self, _row, _pspec) -> None:
         self.loader = self.loader_row.get_selected_item().get_string()
         self._load_versions()
+        self.offset = 0
+        self._search(self.query)
+
+    def _on_version_changed(self, _row, _pspec) -> None:
+        """Re-run search when the selected Minecraft version changes."""
+        self.version = self.version_row.get_selected_item().get_string()
         self.offset = 0
         self._search(self.query)
 
