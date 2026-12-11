@@ -10,11 +10,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Pango", "1.0")
 
-from gi.repository import Adw, Gtk, Pango
+from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
-from modules import config
-from modules.data import UserManager
-from modules.utils import ask_name
+from modules import config  # noqa: E402
+from modules.data import UserManager  # noqa: E402
+from modules.utils import ask_name  # noqa: E402
 
 
 class ProfileSidebar(Gtk.Box):

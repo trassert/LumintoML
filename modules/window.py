@@ -7,12 +7,17 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk, Gdk
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
-from modules import config
-from modules.data import MinecraftService, UserManager
-from modules.utils import ask_name, open_folder, run_async, wrap
-from modules.widgets import AccountButton, ActionBar, InstancePage, ProfileSidebar
+from modules import config  # noqa: E402
+from modules.data import MinecraftService, UserManager  # noqa: E402
+from modules.utils import ask_name, open_folder, run_async, wrap  # noqa: E402
+from modules.widgets import (  # noqa: E402
+    AccountButton,
+    ActionBar,
+    InstancePage,
+    ProfileSidebar,
+)
 
 CSS = """
 .island {
