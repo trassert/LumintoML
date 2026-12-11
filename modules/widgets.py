@@ -675,11 +675,13 @@ class ModpackDialog(Adw.Window):
         paginator.append(self.prev_btn)
         paginator.append(self.next_btn)
 
-        filter_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        filter_box.append(self.loader_row)
-        filter_box.append(self.version_row)
+        loader_group = Adw.PreferencesGroup()
+        loader_group.add(self.loader_row)
+        version_group = Adw.PreferencesGroup()
+        version_group.add(self.version_row)
         box.append(self.search_entry)
-        box.append(filter_box)
+        box.append(loader_group)
+        box.append(version_group)
         box.append(scroll)
         box.append(paginator)
 
