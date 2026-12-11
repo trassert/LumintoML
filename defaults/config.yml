@@ -50,6 +50,7 @@ icons:
   add: list-add-symbolic
   remove: user-trash-symbolic
   check: object-select-symbolic
+  menu: view-more-symbolic
 
 offline:
   uuid: 00000000-0000-0000-0000-000000000000

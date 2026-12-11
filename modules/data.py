@@ -117,6 +117,22 @@ class MinecraftService:
         (path / config.cfg.files.profile_marker).touch()
         return path
 
+    def delete_profile(self, name: str) -> None:
+        """Delete a profile directory and all its contents."""
+        path = self.directory_for(name)
+        if path.exists():
+            import shutil
+
+            shutil.rmtree(path)
+
+    def rename_profile(self, old_name: str, new_name: str) -> Path:
+        """Rename a profile directory."""
+        old_path = self.directory_for(old_name)
+        new_path = self.directory_for(new_name)
+        if old_path.exists():
+            old_path.rename(new_path)
+        return new_path
+
     def get_profile_loader(self, profile: str | None) -> str:
         """Return saved loader for profile or default vanilla."""
         if not profile:

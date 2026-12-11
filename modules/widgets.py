@@ -22,8 +22,16 @@ from modules.utils import ask_name, pixbuf_from_bytes, run_async  # noqa: E402
 class ProfileSidebar(Gtk.Box):
     """List of instances."""
 
-    def __init__(self, on_selected: Callable, on_new: Callable):
+    def __init__(
+        self,
+        on_selected: Callable,
+        on_new: Callable,
+        on_delete: Callable[[str], None],
+        on_rename: Callable[[str], None],
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.on_delete = on_delete
+        self.on_rename = on_rename
         self.list = Gtk.ListBox(
             selection_mode=Gtk.SelectionMode.BROWSE,
             activate_on_single_click=True,
@@ -61,9 +69,28 @@ class ProfileSidebar(Gtk.Box):
             row.add_prefix(
                 Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
             )
+            row.add_suffix(self._actions_menu(name))
             self.list.append(row)
             if name == previous:
                 self.list.select_row(row)
+
+    def _actions_menu(self, name: str) -> Gtk.Widget:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for label, callback in (
+            ("Rename", self.on_rename),
+            ("Delete", self.on_delete),
+        ):
+            button = Gtk.Button(label=label)
+            button.add_css_class("flat")
+            button.connect("clicked", lambda *_b, c=callback: c(name))
+            box.append(button)
+        popover = Gtk.Popover(child=box)
+        button = Gtk.MenuButton(
+            icon_name=config.cfg.icons.menu, tooltip_text="Profile actions"
+        )
+        button.add_css_class("flat")
+        button.set_popover(popover)
+        return button
 
 
 class AccountButton(Gtk.MenuButton):

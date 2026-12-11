@@ -7,7 +7,12 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import (  # noqa: E402
+    Adw,
+    Gdk,
+    GLib,
+    Gtk,
+)
 
 from modules import config  # noqa: E402
 from modules.data import MinecraftService, UserManager  # noqa: E402
@@ -55,7 +60,10 @@ class LauncherWindow(Adw.ApplicationWindow):
         self._sidebar_pinned = True
 
         self.profiles = ProfileSidebar(
-            self.on_profile_changed, self.new_profile
+            self.on_profile_changed,
+            self.new_profile,
+            self.delete_profile,
+            self.rename_profile,
         )
 
         self.set_default_size(*config.cfg.window.size)
@@ -311,6 +319,50 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.service.create_profile(name)
         self.reload_profiles(name)
         self.toast(f"Profile “{name}” created")
+
+    def delete_profile(self, name: str) -> None:
+        """Confirm and delete a profile."""
+        dialog = Adw.AlertDialog(
+            heading="Delete Profile",
+            body=f"Delete “{name}” and all of its contents?",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
+        dialog.set_response_appearance(
+            "delete", Adw.ResponseAppearance.DESTRUCTIVE
+        )
+        dialog.set_close_response("cancel")
+        dialog.connect(
+            "response",
+            lambda _d, r: self._delete_profile(name) if r == "delete" else None,
+        )
+        dialog.present(self)
+
+    def _delete_profile(self, name: str) -> None:
+        self.service.delete_profile(name)
+        self.reload_profiles()
+        self.toast(f"Profile “{name}” deleted")
+
+    def rename_profile(self, name: str) -> None:
+        """Rename a profile directory."""
+        ask_name(
+            self,
+            "Rename Profile",
+            f"Rename “{name}” to:",
+            "Rename",
+            lambda new_name: (
+                bool(new_name)
+                and new_name not in {".", ".."}
+                and not any(c in new_name for c in "/\\")
+                and new_name not in self.service.profiles()
+            ),
+            lambda new_name: self._rename_profile(name, new_name),
+        )
+
+    def _rename_profile(self, old_name: str, new_name: str) -> None:
+        self.service.rename_profile(old_name, new_name)
+        self.reload_profiles(new_name)
+        self.toast(f"Profile renamed to “{new_name}”")
 
     def open_instance_folder(self) -> None:
         profile = self.profiles.selected()
