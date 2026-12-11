@@ -674,11 +674,11 @@ class ModpackDialog(Adw.Window):
         paginator.append(self.prev_btn)
         paginator.append(self.next_btn)
 
-        filter_group = Adw.PreferencesGroup()
-        filter_group.add(self.loader_row)
-        filter_group.add(self.version_row)
+        filter_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        filter_box.append(self.loader_row)
+        filter_box.append(self.version_row)
         box.append(self.search_entry)
-        box.append(filter_group)
+        box.append(filter_box)
         box.append(scroll)
         box.append(paginator)
 
