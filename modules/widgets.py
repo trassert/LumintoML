@@ -384,7 +384,6 @@ class InstancePage(Gtk.Box):
         )
         self.version_row.set_enable_search(True)
         self.version_row.set_sensitive(False)
-        self.version_row.connect("notify::selected", self._on_version_changed)
         self.version_row.connect(
             "notify::selected", lambda *_: on_version_changed()
         )
