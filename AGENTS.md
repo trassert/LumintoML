@@ -19,7 +19,7 @@ description: Core project rules for all AI assistants
 - chore: routine
 - fix: error fix
 - doc: documentation
-also perf, refactor, test, build, ci, style
+also perf, refactor, test, build, ci, style; each change is a single line, without a detailed description
 
 **Сonfig use example:**
 Do not do:
