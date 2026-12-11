@@ -35,6 +35,20 @@ CSS = """
     box-shadow: 0 4px 16px alpha(black, 0.22), 0 0 0 1px alpha(@card_fg_color, 0.08);
 }
 
+.search-scroll,
+.content-scroll {
+    background: @card_bg_color;
+    color: @card_fg_color;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    overflow: hidden;
+}
+
+.content-scroll {
+    border-bottom-left-radius: 22px;
+    border-bottom-right-radius: 22px;
+}
+
 navigation-sidebar {
     border-radius: 0;
 }
@@ -98,6 +112,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.on_version_changed,
             self.on_loader_changed_ui,
             self.open_modrinth_dialog,
+            self.delete_mod,
         )
         self.actions = ActionBar(
             self.open_instance_folder, self.install_clicked, self.play_clicked
@@ -136,6 +151,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             ),
             vexpand=True,
         )
+        scroll.add_css_class("content-scroll")
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         self.stack = Gtk.Stack()
@@ -460,6 +476,34 @@ class LauncherWindow(Adw.ApplicationWindow):
         if profile:
             self.service.toggle_mod(profile, filename)
             self.refresh_state()
+
+    def delete_mod(self, filename: str) -> None:
+        """Confirm and delete a single mod file."""
+        profile = self.profiles.selected()
+        if not profile:
+            return
+        dialog = Adw.AlertDialog(
+            heading="Delete Mod",
+            body=f"Delete “{filename}” from the mods folder?",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
+        dialog.set_response_appearance(
+            "delete", Adw.ResponseAppearance.DESTRUCTIVE
+        )
+        dialog.set_close_response("cancel")
+        dialog.connect(
+            "response",
+            lambda _d, r: (
+                self._delete_mod(profile, filename) if r == "delete" else None
+            ),
+        )
+        dialog.present(self)
+
+    def _delete_mod(self, profile: str, filename: str) -> None:
+        self.service.delete_mod(profile, filename)
+        self.refresh_state()
+        self.toast(f"Mod “{filename}” deleted")
 
     def play_clicked(self) -> None:
         profile, install_id = self.profiles.selected(), self.page.install_id

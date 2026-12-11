@@ -24,6 +24,7 @@ layout:
   content_spacing: 24
   content_margin: 24
   bar_spacing: 12
+  paginator_spacing: 8
   toast_timeout: 3
   avatar_header: 22
   avatar_row: 32

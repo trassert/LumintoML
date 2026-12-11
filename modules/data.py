@@ -211,7 +211,6 @@ class MinecraftService:
         if loader == config.cfg.loaders.vanilla:
             return version, version
         mod_loader = mcl.mod_loader.get_mod_loader(loader)
-        fallback = mod_loader.get_latest_loader_version(version)
         for v in mcl.utils.get_installed_versions(self.directory_for(profile)):
             if v["id"] == version:
                 continue
@@ -230,7 +229,12 @@ class MinecraftService:
                 meta.get("gameVersion") == version
                 or meta.get("inheritsFrom") == version
             ):
-                return v["id"], meta.get("loader", fallback)
+                return (
+                    v["id"],
+                    meta.get("loader")
+                    or mod_loader.get_latest_loader_version(version),
+                )
+        fallback = mod_loader.get_latest_loader_version(version)
         return mod_loader.get_installed_version(version, fallback), fallback
 
     def install(
@@ -308,6 +312,14 @@ class MinecraftService:
         elif path.name.endswith(config.cfg.files.mod_ext):
             target = mods_dir / f"{path.name}{config.cfg.files.disabled_ext}"
             path.rename(target)
+
+    def delete_mod(self, profile: str, filename: str) -> None:
+        """Delete a mod file from the profile."""
+        target = (
+            self.directory_for(profile) / config.cfg.files.mods_dir / filename
+        )
+        if target.exists():
+            target.unlink()
 
     def download_mod(
         self, profile: str, project_id: str, loader: str, version: str

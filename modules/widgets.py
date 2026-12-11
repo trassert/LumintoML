@@ -267,6 +267,7 @@ class _ModrinthSearchBase(Adw.Window):
         self.list_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.list_box.add_css_class("boxed-list")
         self.scroll = Gtk.ScrolledWindow(child=self.list_box, vexpand=True)
+        self.scroll.add_css_class("search-scroll")
 
         self.prev_btn = Gtk.Button(label="Previous", sensitive=False)
         self.next_btn = Gtk.Button(label="Next", sensitive=False)
@@ -279,7 +280,11 @@ class _ModrinthSearchBase(Adw.Window):
             lambda *_: self._change_page(config.cfg.modrinth.search_limit),
         )
 
-        paginator = Gtk.Box(halign=Gtk.Align.CENTER, margin_top=6)
+        paginator = Gtk.Box(
+            spacing=config.cfg.layout.paginator_spacing,
+            halign=Gtk.Align.CENTER,
+            margin_top=6,
+        )
         paginator.append(self.prev_btn)
         paginator.append(self.next_btn)
 
@@ -429,6 +434,7 @@ class InstancePage(Gtk.Box):
         on_version_changed: Callable,
         on_loader_changed: Callable,
         on_add_mod: Callable,
+        on_delete_mod: Callable[[str], None],
     ):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL,
@@ -445,6 +451,7 @@ class InstancePage(Gtk.Box):
         self.on_loader_changed = on_loader_changed
         self.on_version_changed = on_version_changed
         self.on_add_mod = on_add_mod
+        self.on_delete_mod = on_delete_mod
         self._current_mods_sig: tuple = ()
 
         self.switcher = Adw.ToggleGroup(
@@ -588,7 +595,20 @@ class InstancePage(Gtk.Box):
                 "state-set",
                 lambda _sw, _st, fn=mod["filename"]: (on_toggle(fn), False)[1],
             )
-            row.add_suffix(switch)
+            delete_btn = Gtk.Button(
+                icon_name=config.cfg.icons.remove,
+                tooltip_text="Delete mod",
+                valign=Gtk.Align.CENTER,
+            )
+            delete_btn.add_css_class("flat")
+            delete_btn.connect(
+                "clicked",
+                lambda _b, fn=mod["filename"]: self.on_delete_mod(fn),
+            )
+            suffix = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            suffix.append(delete_btn)
+            suffix.append(switch)
+            row.add_suffix(suffix)
             self.mods_row.add_row(row)
             self._mod_rows.append(row)
 
@@ -955,11 +975,22 @@ class ModpackDialog(_ModrinthSearchBase):
                     lambda: self.service.delete_profile(self._created_profile),
                     lambda *_: None,
                 )
-            self.status_label.set_text(
-                "Install cancelled" if self._cancel else f"Error: {error}"
-            )
+            if self._cancel:
+                self.status_label.set_text("Install cancelled")
+                GLib.timeout_add(
+                    config.cfg.layout.toast_timeout * 1000,
+                    self._clear_cancel_status,
+                )
+            else:
+                self.status_label.set_text(f"Error: {error}")
         elif result:
             profile_name, minecraft_version = result
             self.status_label.set_text("")
             self.on_created(profile_name, minecraft_version)
             self.close()
+
+    def _clear_cancel_status(self) -> bool:
+        """Hide the cancellation notice once it has had time to be read."""
+        if self.status_label.get_text() == "Install cancelled":
+            self.status_label.set_text("")
+        return False
