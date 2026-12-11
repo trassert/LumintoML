@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 
 import requests
@@ -122,3 +123,20 @@ class ModrinthService:
     def get_version_data(self, version_id: str) -> dict:
         """Get full version data including files."""
         return self._get(f"version/{version_id}")
+
+    def read_modpack_index(self, mrpack: Path) -> dict:
+        """Parse the modpack index embedded in a downloaded mrpack file."""
+        index_name = config.cfg.files.mrpack_index
+        with zipfile.ZipFile(mrpack) as archive:
+            return json.loads(archive.read(index_name))
+
+    def extract_overrides(self, mrpack: Path, directory: Path) -> None:
+        """Write embedded override files from a modpack into the profile."""
+        prefix = config.cfg.files.mrpack_overrides_prefix
+        with zipfile.ZipFile(mrpack) as archive:
+            for name in archive.namelist():
+                if not name.startswith(prefix + "/"):
+                    continue
+                target = directory / name.removeprefix(prefix + "/")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(name))

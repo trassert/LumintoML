@@ -619,6 +619,7 @@ class ModpackDialog(Adw.Window):
 
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,  # ← отступы между блоками
             margin_top=12,
             margin_bottom=12,
             margin_start=12,
@@ -676,13 +677,26 @@ class ModpackDialog(Adw.Window):
         paginator.append(self.prev_btn)
         paginator.append(self.next_btn)
 
+        # ── loader и version в одну строку ────────────────────────────
         loader_group = Adw.PreferencesGroup()
         loader_group.add(self.loader_row)
+        loader_group.set_hexpand(True)
+
         version_group = Adw.PreferencesGroup()
         version_group.add(self.version_row)
+        version_group.set_hexpand(True)
+
+        filters = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=12,
+            homogeneous=True,  # обе колонки одинаковой ширины
+        )
+        filters.append(loader_group)
+        filters.append(version_group)
+        # ──────────────────────────────────────────────────────────────
+
         box.append(self.search_entry)
-        box.append(loader_group)
-        box.append(version_group)
+        box.append(filters)
         box.append(scroll)
         box.append(paginator)
 
@@ -807,8 +821,8 @@ class ModpackDialog(Adw.Window):
         )
 
     def _create_profile_from_modpack(self, project_id: str) -> str:
-        """Create profile from modpack: download and extract modpack version."""
-        import zipfile
+        """Create profile from modpack: download and install mrpack version."""
+        import minecraft_launcher_lib as mcl
 
         versions_data = self.modrinth.versions(
             project_id, self.loader, self.version
@@ -829,16 +843,12 @@ class ModpackDialog(Adw.Window):
             profile_name = project_id
 
         directory = self.service.create_profile(profile_name)
-        mods_dir = directory / config.cfg.files.mods_dir
-        mods_dir.mkdir(parents=True, exist_ok=True)
 
-        zip_path = self.modrinth.download_modpack_version(
+        mrpack_path = self.modrinth.download_modpack_version(
             project_id, version_id, directory
         )
 
-        if zip_path.suffix == ".zip":
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(directory)
+        mcl.mrpack.install_mrpack(mrpack_path, directory)
 
         return profile_name
 

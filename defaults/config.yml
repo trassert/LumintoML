@@ -8,6 +8,8 @@ files:
   mods_dir: mods
   mod_ext: .jar
   disabled_ext: .disabled
+  mrpack_index: modrinth.index.json
+  mrpack_overrides_prefix: overrides
 
 window:
   size: [820, 560]
