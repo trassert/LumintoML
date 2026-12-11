@@ -36,9 +36,10 @@ class ModpackDialog(_ModrinthSearchBase):
         super().__init__(parent, "Browse Modpacks", service)
         self.on_created = on_created
         self._updating = False
+        self._initial_load = True
 
         self.loader = config.cfg.loaders.list[1][0]
-        self.version = "1.20.1"
+        self.version = config.cfg.modpack.default_version
 
         # Filters
         loaders = [
@@ -116,22 +117,27 @@ class ModpackDialog(_ModrinthSearchBase):
             return
         loader_item = self.loader_row.get_selected_item()
         ver_item = self.version_row.get_selected_item()
+        loader_changed = False
         if loader_item:
-            self.loader = loader_item.get_string()
+            new_loader = loader_item.get_string()
+            loader_changed = new_loader != self.loader
+            self.loader = new_loader
         if ver_item:
             self.version = ver_item.get_string()
         self.offset = 0
         self._do_search()
         if loader_item:
-            self._load_versions()
+            self._load_versions(loader_changed)
 
-    def _load_versions(self) -> None:
+    def _load_versions(self, loader_changed: bool = False) -> None:
         run_async(
             lambda: self.service.versions_for(self.loader),
-            lambda v, _: self._versions_loaded(v or []),
+            lambda v, _: self._versions_loaded(v or [], loader_changed),
         )
 
-    def _versions_loaded(self, versions: list[str]) -> None:
+    def _versions_loaded(
+        self, versions: list[str], loader_changed: bool = False
+    ) -> None:
         """Apply the version model without re-triggering the filter handler."""
         self._updating = True
         model = Gtk.StringList.new(versions)
@@ -141,11 +147,24 @@ class ModpackDialog(_ModrinthSearchBase):
         )
         self.version_row.set_sensitive(bool(versions))
         if versions:
-            if self.version in versions:
-                self.version_row.set_selected(versions.index(self.version))
-            else:
+            # On initial load, use default version if available; otherwise first
+            # On loader change, reset to first version
+            if self._initial_load:
+                if self.version in versions:
+                    self.version_row.set_selected(versions.index(self.version))
+                else:
+                    self.version_row.set_selected(0)
+                    self.version = versions[0]
+                self._initial_load = False
+            elif loader_changed:
                 self.version_row.set_selected(0)
                 self.version = versions[0]
+            else:
+                if self.version in versions:
+                    self.version_row.set_selected(versions.index(self.version))
+                else:
+                    self.version_row.set_selected(0)
+                    self.version = versions[0]
         self._updating = False
 
     def _fetch(self, offset: int):

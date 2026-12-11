@@ -64,3 +64,6 @@ modrinth:
   search_limit: 20
   user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
   timeout: 10
+
+modpack:
+  default_version: "1.20.1"
