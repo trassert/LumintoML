@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable
 
 import gi
 
@@ -11,12 +10,18 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Pango", "1.0")
 
+from typing import TYPE_CHECKING  # noqa: E402
+
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config  # noqa: E402
-from modules.data import MinecraftService, UserManager  # noqa: E402
 from modules.modrinth import ModrinthError  # noqa: E402
 from modules.utils import ask_name, pixbuf_from_bytes, run_async  # noqa: E402
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from modules.data import MinecraftService, UserManager
 
 
 class ProfileSidebar(Gtk.Box):
@@ -89,7 +94,9 @@ class ProfileSidebar(Gtk.Box):
             )
             box.append(button)
         button = Gtk.MenuButton(
-            icon_name=config.cfg.icons.menu, tooltip_text="Profile actions"
+            icon_name=config.cfg.icons.menu,
+            tooltip_text="Profile actions",
+            valign=Gtk.Align.CENTER,
         )
         button.add_css_class("flat")
         button.set_popover(popover)

@@ -36,7 +36,7 @@ target-version = "py314"
 select = [
     "E4", "E7", "E9", "W", "F", "Q", "I", "UP",
     "PERF", "ASYNC", "C4", "ISC", "RET", "FURB", "FLY", "TRY", "PTH",
-    "B", "SIM", "PIE", "RSE", "LOG"
+    "B", "SIM", "PIE", "RSE", "LOG", "RUF100", "RUF010", "TCH", "S105", "S106", "D202", "D209", "D212", "D410", "D411", "D412"
 ]
 
 ignore = []

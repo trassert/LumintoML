@@ -44,6 +44,13 @@ menu-button.flat:hover {
     border-radius: 4px;
     background: alpha(@card_fg_color, 0.1);
 }
+
+listview row menuitem,
+.navigation-sidebar row GtkMenuButton {
+    min-height: 0;
+    min-width: 0;
+    padding: 4px;
+}
 """
 
 

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import json
 import zipfile
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import requests
 
 from . import config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class ModrinthError(Exception):

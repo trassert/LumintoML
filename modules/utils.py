@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
 
 from modules import config
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def wrap(widget: Gtk.Widget) -> Gtk.Box:
