@@ -133,6 +133,16 @@ class MinecraftService:
             old_path.rename(new_path)
         return new_path
 
+    def get_profile_icon(self, name: str) -> Path | None:
+        """Return path to profile icon if exists."""
+        icon_path = self.directory_for(name) / config.cfg.files.profile_icon
+        return icon_path if icon_path.exists() else None
+
+    def set_profile_icon(self, name: str, icon_data: bytes) -> None:
+        """Save profile icon."""
+        icon_path = self.directory_for(name) / config.cfg.files.profile_icon
+        icon_path.write_bytes(icon_data)
+
     def get_profile_loader(self, profile: str | None) -> str:
         """Return saved loader for profile or default vanilla."""
         if not profile:

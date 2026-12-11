@@ -29,12 +29,14 @@ class ProfileSidebar(Gtk.Box):
 
     def __init__(
         self,
+        service: MinecraftService,
         on_selected: Callable,
         on_new: Callable,
         on_delete: Callable[[str], None],
         on_rename: Callable[[str], None],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.service = service
         self.on_delete = on_delete
         self.on_rename = on_rename
         self.list = Gtk.ListBox(
@@ -71,9 +73,12 @@ class ProfileSidebar(Gtk.Box):
         self.list.remove_all()
         for name in names:
             row = Adw.ActionRow(title=name)
-            row.add_prefix(
-                Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
-            )
+            icon_path = self.service.get_profile_icon(name)
+            if icon_path:
+                img = Gtk.Image.new_from_file(str(icon_path))
+            else:
+                img = Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
+            row.add_prefix(img)
             row.add_suffix(self._actions_menu(name))
             self.list.append(row)
             if name == previous:
@@ -867,28 +872,31 @@ class ModpackDialog(Adw.Window):
             )
             install_btn.add_css_class("flat")
             install_btn.add_css_class("suggested-action")
+            icon_url = hit.get("icon_url")
             install_btn.connect(
                 "clicked",
-                lambda _, pid=hit["project_id"], title=hit["title"]: (
-                    self._install(pid, title)
+                lambda _, pid=hit["project_id"], title=hit["title"], iurl=icon_url: (
+                    self._install(pid, title, iurl)
                 ),
             )
             row.add_suffix(install_btn)
 
             self.list_box.append(row)
 
-    def _install(self, project_id: str, project_title: str) -> None:
+    def _install(
+        self, project_id: str, project_title: str, icon_url: str | None = None
+    ) -> None:
         self.status_spinner.set_visible(True)
         self.status_label.set_text(f"Installing {project_title}…")
         run_async(
             lambda: self._create_profile_from_modpack(
-                project_id, project_title
+                project_id, project_title, icon_url
             ),
             self._created,
         )
 
     def _create_profile_from_modpack(
-        self, project_id: str, project_title: str
+        self, project_id: str, project_title: str, icon_url: str | None = None
     ) -> str:
         """Create profile from modpack: download and install mrpack version."""
         import minecraft_launcher_lib as mcl
@@ -951,6 +959,13 @@ class ModpackDialog(Adw.Window):
                     }[key]
                     break
             self.service.set_profile_loader(profile_name, loader)
+            if icon_url:
+                try:
+                    icon_data = self.modrinth.fetch(icon_url)
+                    if icon_data:
+                        self.service.set_profile_icon(profile_name, icon_data)
+                except Exception:
+                    pass
         finally:
             if mrpack_path.exists():
                 mrpack_path.unlink()

@@ -77,6 +77,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self._sidebar_pinned = True
 
         self.profiles = ProfileSidebar(
+            self.service,
             self.on_profile_changed,
             self.new_profile,
             self.delete_profile,

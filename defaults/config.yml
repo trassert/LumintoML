@@ -1,15 +1,16 @@
 app:
-  id: com.example.MinecraftLauncher
-  name: Minecraft Launcher
+  id: bit.trassert.LumintoML
+  name: LumintoML
 
 files:
-  profile_marker: .pythongi
+  profile_marker: .luminto
   users_file: launcher_users.json
   mods_dir: mods
   mod_ext: .jar
   disabled_ext: .disabled
   mrpack_index: modrinth.index.json
   mrpack_overrides_prefix: overrides
+  profile_icon: icon.png
 
 window:
   size: [820, 560]
@@ -60,5 +61,5 @@ offline:
 modrinth:
   api_url: "https://api.modrinth.com/v2"
   search_limit: 20
-  user_agent: "your-name/mc-launcher/1.0 (you@example.com)"
+  user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
   timeout: 10
