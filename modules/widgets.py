@@ -76,6 +76,7 @@ class ProfileSidebar(Gtk.Box):
             icon_path = self.service.get_profile_icon(name)
             if icon_path:
                 img = Gtk.Image.new_from_file(str(icon_path))
+                img.set_pixel_size(config.cfg.layout.icon_size)
             else:
                 img = Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
             row.add_prefix(img)
