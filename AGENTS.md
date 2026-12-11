@@ -12,6 +12,13 @@ description: Core project rules for all AI assistants
 - Don't add `queue_draw()`, `queue_resize()`, `queue_allocate()`.
 - **Do not use LRU cache.**
 
+
+### Response style:
+- Do not make assumptions. If you are unsure, ask - do not quess.
+- Pause when confused: Identify the unclear points and ask for clarification.
+- Be brief.
+- If you notice unused code that you didnt introduce, mention it, but do not delete it.
+
 ### Commit style:
 - feat: feature
 - chore: routine
@@ -39,9 +46,3 @@ print(config.cfg.some_magic_value)
 - `ruff check --fix` and fix problems that were not resolved automatically
 - `ruff format`
 - make a commit with commit style and push.
-
-### Response style:
-- Do not make assumptions. If you are unsure, ask - do not quess.
-- Pause when confused: Identify the unclear points and ask for clarification.
-- Be brief.
-- If you notice unused code that you didnt introduce, mention it, but do not delete it.
