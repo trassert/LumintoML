@@ -44,7 +44,6 @@ class FlatpakPackageBuilder:
 
     def _generate_manifest(self) -> dict:
         """Generates Flatpak manifest dictionary."""
-        repo_rel_path = "../.."
         return {
             "id": self.app_id,
             "runtime": "org.gnome.Platform",
@@ -67,22 +66,21 @@ class FlatpakPackageBuilder:
                     "name": self.pkg_name,
                     "buildsystem": "simple",
                     "build-commands": [
-                        "python3 -m pip install --no-deps --prefix=/app sycm minecraft-launcher-lib requests urllib3 idna certifi charset-normalizer PyYAML",
-                        f"mkdir -p /app/share/{self.pkg_name} /app/bin /app/share/applications /app/share/icons/hicolor/512x512/apps /app/share/icons/hicolor/64x64/apps",
-                        f"cp main.py /app/share/{self.pkg_name}/",
-                        f"cp -r modules defaults i18n ico /app/share/{self.pkg_name}/",
-                        f"cp defaults/config.yml /app/share/{self.pkg_name}/config.yml",
+                        "mkdir -p /app/share/{self.pkg_name} /app/bin /app/share/applications /app/share/icons/hicolor/512x512/apps /app/share/icons/hicolor/64x64/apps",
+                        "cp main.py /app/share/{self.pkg_name}/",
+                        "cp -r modules defaults i18n ico /app/share/{self.pkg_name}/",
+                        "cp defaults/config.yml /app/share/{self.pkg_name}/config.yml",
                         f'printf "#!/bin/sh\\ncd /app/share/{self.pkg_name}\\nexec python3 main.py \\"\\$@\\"\\n" > /app/bin/{self.pkg_name}',
-                        f"chmod +x /app/bin/{self.pkg_name}",
+                        "chmod +x /app/bin/{self.pkg_name}",
                         f"ln -sf /app/bin/{self.pkg_name} /app/bin/luminto",
-                        f"cp packaging/flatpak/{self.app_id}.desktop /app/share/applications/",
-                        f"cp ico/x512.png /app/share/icons/hicolor/512x512/apps/{self.app_id}.png",
-                        f"cp ico/x64.png /app/share/icons/hicolor/64x64/apps/{self.app_id}.png",
+                        "cp packaging/flatpak/{self.app_id}.desktop /app/share/applications/",
+                        "cp ico/x512.png /app/share/icons/hicolor/512x512/apps/{self.app_id}.png",
+                        "cp ico/x64.png /app/share/icons/hicolor/64x64/apps/{self.app_id}.png",
                     ],
                     "sources": [
                         {
                             "type": "dir",
-                            "path": repo_rel_path,
+                            "path": "..",
                         }
                     ],
                 }
