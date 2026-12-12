@@ -20,22 +20,21 @@
             "name": "lumintoml",
             "buildsystem": "simple",
             "build-commands": [
-                "python3 -m pip install --no-deps --prefix=/app sycm minecraft-launcher-lib requests urllib3 idna certifi charset-normalizer PyYAML",
-                "mkdir -p /app/share/lumintoml /app/bin /app/share/applications /app/share/icons/hicolor/512x512/apps /app/share/icons/hicolor/64x64/apps",
-                "cp main.py /app/share/lumintoml/",
-                "cp -r modules defaults i18n ico /app/share/lumintoml/",
-                "cp defaults/config.yml /app/share/lumintoml/config.yml",
+                "mkdir -p /app/share/{self.pkg_name} /app/bin /app/share/applications /app/share/icons/hicolor/512x512/apps /app/share/icons/hicolor/64x64/apps",
+                "cp main.py /app/share/{self.pkg_name}/",
+                "cp -r modules defaults i18n ico /app/share/{self.pkg_name}/",
+                "cp defaults/config.yml /app/share/{self.pkg_name}/config.yml",
                 "printf \"#!/bin/sh\\ncd /app/share/lumintoml\\nexec python3 main.py \\\"\\$@\\\"\\n\" > /app/bin/lumintoml",
-                "chmod +x /app/bin/lumintoml",
+                "chmod +x /app/bin/{self.pkg_name}",
                 "ln -sf /app/bin/lumintoml /app/bin/luminto",
-                "cp packaging/flatpak/bit.trassert.LumintoML.desktop /app/share/applications/",
-                "cp ico/x512.png /app/share/icons/hicolor/512x512/apps/bit.trassert.LumintoML.png",
-                "cp ico/x64.png /app/share/icons/hicolor/64x64/apps/bit.trassert.LumintoML.png"
+                "cp packaging/flatpak/{self.app_id}.desktop /app/share/applications/",
+                "cp ico/x512.png /app/share/icons/hicolor/512x512/apps/{self.app_id}.png",
+                "cp ico/x64.png /app/share/icons/hicolor/64x64/apps/{self.app_id}.png"
             ],
             "sources": [
                 {
                     "type": "dir",
-                    "path": "../.."
+                    "path": ".."
                 }
             ]
         }
