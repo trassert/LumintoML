@@ -132,6 +132,7 @@ class DebPackageBuilder:
         bin_script = self.build_dir / "usr" / "bin" / self.pkg_name
         script_content = (
             "#!/bin/sh\n"
+            "export PYTHONDONTWRITEBYTECODE=1\n"
             f"cd /usr/share/{self.pkg_name}\n"
             f'export PYTHONPATH="/usr/share/{self.pkg_name}/vendor:${{PYTHONPATH}}"\n'
             'exec python3 main.py "$@"\n'
@@ -207,6 +208,19 @@ class DebPackageBuilder:
         )
         control_path.write_text(content, encoding="utf-8")
 
+    def _create_postrm_script(self) -> None:
+        """Creates DEBIAN/postrm script to clean up python bytecode on removal."""
+        postrm_path = self.build_dir / "DEBIAN" / "postrm"
+        content = (
+            "#!/bin/sh\n"
+            "set -e\n"
+            'if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then\n'
+            f"    rm -rf /usr/share/{self.pkg_name}\n"
+            "fi\n"
+        )
+        postrm_path.write_text(content, encoding="utf-8")
+        postrm_path.chmod(0o755)
+
     def build(self) -> Path:
         """Assembles directory structure and runs dpkg-deb."""
         self._prepare_dirs()
@@ -216,6 +230,7 @@ class DebPackageBuilder:
         self._create_desktop_entry()
         self._copy_icons()
         self._create_control_file()
+        self._create_postrm_script()
 
         output_deb = self.dist_dir / f"{self.pkg_name}_{self.version}_all.deb"
         subprocess.run(
