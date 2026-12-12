@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import yaml
+from sycm import ConfigManager
 
 from modules import config
 
@@ -19,7 +20,7 @@ class LocaleManager:
         self.locale_file = locale_file
         self.locales_dir = locales_dir
         self.locale = config.cfg.i18n.default_locale
-        self.translations: dict[str, str] = {}
+        self.cfg: ConfigManager | None = None
         self.load()
 
     def load(self) -> None:
@@ -44,16 +45,20 @@ class LocaleManager:
             pass
 
     def _load_translations(self) -> None:
+        """Load the active locale file through sycm."""
         code = self.locale
-        if not (self.locales_dir / f"{code}.yml").exists():
-            code = config.cfg.i18n.default_locale
         path = self.locales_dir / f"{code}.yml"
+        if not path.exists():
+            code = config.cfg.i18n.default_locale
+            path = self.locales_dir / f"{code}.yml"
+        self.locale = code
+        if not path.exists():
+            self.cfg = None
+            return
         try:
-            self.translations = (
-                yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-            )
-        except OSError, yaml.YAMLError:
-            self.translations = {}
+            self.cfg = ConfigManager(str(path))
+        except OSError, ValueError, yaml.YAMLError:
+            self.cfg = None
 
     def set_locale(self, code: str) -> None:
         """Switch locale, persist and reload its translations."""
@@ -64,7 +69,9 @@ class LocaleManager:
 
     def t(self, key: str, **kwargs: object) -> str:
         """Translate a key into the active locale."""
-        return self.translations.get(key, key).format(**kwargs)
+        if self.cfg is None:
+            return key
+        return self.cfg.get(key, key).format(**kwargs)
 
 
 def init(root: Path) -> None:
