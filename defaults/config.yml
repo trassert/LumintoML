@@ -9,6 +9,7 @@ files:
   mod_ext: .jar
   resourcepacks_dir: resourcepacks
   resourcepack_ext: .zip
+  rp_index: .luminto_rp_index.json
   disabled_ext: .disabled
   mrpack_index: modrinth.index.json
   mrpack_overrides_prefix: overrides

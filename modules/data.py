@@ -322,12 +322,43 @@ class MinecraftService:
         mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
         return self.modrinth.download(project_id, loader, version, mods_dir)
 
-    def download_resourcepack(self, profile: str, project_id: str) -> Path:
+    def download_resourcepack(
+        self, profile: str, project_id: str, title: str | None = None
+    ) -> Path:
         """Download a resource pack from Modrinth for profile."""
         rp_dir = (
             self.directory_for(profile) / config.cfg.files.resourcepacks_dir
         )
-        return self.modrinth.download(project_id, None, None, rp_dir)
+        path = self.modrinth.download(project_id, None, None, rp_dir)
+        if title:
+            self._set_rp_title(profile, path.name, title)
+        return path
+
+    def _rp_index_path(self, profile: str) -> Path:
+        """Return path to the resourcepack display-name index."""
+        return (
+            self.directory_for(profile)
+            / config.cfg.files.resourcepacks_dir
+            / config.cfg.files.rp_index
+        )
+
+    def rp_index(self, profile: str) -> dict:
+        """Load the resourcepack display-name index for a profile."""
+        path = self._rp_index_path(profile)
+        if path.exists():
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except OSError, json.JSONDecodeError:
+                pass
+        return {}
+
+    def _set_rp_title(self, profile: str, filename: str, title: str) -> None:
+        """Remember a display name for a resourcepack file."""
+        path = self._rp_index_path(profile)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        index = self.rp_index(profile)
+        index[filename] = title
+        path.write_text(json.dumps(index, indent=2), encoding="utf-8")
 
     def resourcepacks_for(self, profile: str | None) -> list[dict]:
         """Return list of resource pack info dicts cached by directory modification time."""
@@ -343,14 +374,18 @@ class MinecraftService:
         if self._resourcepacks_cache.get("key") == cache_key:
             return self._resourcepacks_cache["data"]
         result = []
+        index = self.rp_index(profile)
+        disabled_ext = config.cfg.files.disabled_ext
         for p in rp_dir.iterdir():
             enabled = p.name.endswith(config.cfg.files.resourcepack_ext)
-            if enabled or p.name.endswith(config.cfg.files.disabled_ext):
+            if enabled or p.name.endswith(disabled_ext):
                 title, icon_bytes = extract_resourcepack_metadata(p)
+                base = p.name.removesuffix(disabled_ext)
+                display = index.get(p.name) or index.get(base) or title
                 result.append(
                     {
                         "filename": p.name,
-                        "title": title,
+                        "title": display,
                         "enabled": enabled,
                         "icon_bytes": icon_bytes,
                     }
@@ -383,3 +418,16 @@ class MinecraftService:
         )
         if target.exists():
             target.unlink()
+        self._forget_rp_title(profile, filename)
+
+    def _forget_rp_title(self, profile: str, filename: str) -> None:
+        """Drop a display-name entry from the resourcepack index."""
+        path = self._rp_index_path(profile)
+        key = filename.removesuffix(config.cfg.files.disabled_ext)
+        index = self.rp_index(profile)
+        for k in (filename, key):
+            index.pop(k, None)
+        if index:
+            path.write_text(json.dumps(index, indent=2), encoding="utf-8")
+        elif path.exists():
+            path.unlink()

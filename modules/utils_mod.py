@@ -3,11 +3,27 @@
 from __future__ import annotations
 
 import json
+import re
 import zipfile
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+_COLOR_RE = re.compile(r"§.")
+
+
+def _clean_description(desc: object) -> str:
+    """Normalize a pack.mcmeta description into a display string."""
+    if isinstance(desc, dict):
+        desc = desc.get("fallback", "")
+    if not isinstance(desc, str):
+        return ""
+    desc = _COLOR_RE.sub("", desc)
+    for line in desc.splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
 
 
 def extract_mod_metadata(p: Path) -> tuple[str, bytes | None]:
@@ -31,9 +47,11 @@ def extract_resourcepack_metadata(p: Path) -> tuple[str, bytes | None]:
     try:
         with zipfile.ZipFile(p) as z:
             meta = json.loads(z.read("pack.mcmeta"))
-            desc = meta.get("pack", {}).get("description", "")
-            if isinstance(desc, str) and desc.strip():
-                name = desc.strip()
+            desc = _clean_description(
+                meta.get("pack", {}).get("description", "")
+            )
+            if desc:
+                name = desc
             icon_data = None
             if "pack.png" in z.namelist():
                 icon_data = z.read("pack.png")

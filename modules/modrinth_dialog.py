@@ -250,16 +250,18 @@ class ResourcePackDialog(_ModrinthSearchBase):
             valign=Gtk.Align.CENTER,
         )
         install_btn.add_css_class("flat")
+        title = hit.get("title")
         install_btn.connect(
-            "clicked", lambda _, pid=hit["project_id"]: self._install(pid)
+            "clicked",
+            lambda _, pid=hit["project_id"], t=title: self._install(pid, t),
         )
         row.add_suffix(install_btn)
         self.list_box.append(row)
 
-    def _install(self, project_id: str) -> None:
+    def _install(self, project_id: str, title: str | None = None) -> None:
         run_async(
             lambda: self.service.download_resourcepack(
-                self.profile, project_id
+                self.profile, project_id, title
             ),
             lambda _, err: (
                 (self.on_installed(), self.close()) if not err else None
