@@ -1,0 +1,6 @@
+[Flatpak Ref]
+Title=LumintoML
+Name=bit.trassert.LumintoML
+Branch=main
+IsRuntime=false
+RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo

@@ -105,12 +105,29 @@ class FlatpakPackageBuilder:
         )
         desktop_file.write_text(content, encoding="utf-8")
 
+    def _generate_flatpakref(self) -> None:
+        """Generates .flatpakref launcher file."""
+        ref_file_packaging = self.packaging_dir / f"{self.app_id}.flatpakref"
+        ref_file_dist = self.flatpak_dist / f"{self.app_id}.flatpakref"
+
+        content = (
+            "[Flatpak Ref]\n"
+            f"Title={self.metadata['app_name']}\n"
+            f"Name={self.app_id}\n"
+            "Branch=main\n"
+            "IsRuntime=false\n"
+            "RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo\n"
+        )
+        ref_file_packaging.write_text(content, encoding="utf-8")
+        ref_file_dist.write_text(content, encoding="utf-8")
+
     def build(self) -> Path:
         """Creates manifest files and runs flatpak-builder if available."""
         self.flatpak_dist.mkdir(parents=True, exist_ok=True)
         self.packaging_dir.mkdir(parents=True, exist_ok=True)
 
         self._write_desktop_file()
+        self._generate_flatpakref()
         manifest_data = self._generate_manifest()
 
         manifest_file_packaging = self.packaging_dir / f"{self.app_id}.json"
@@ -121,9 +138,14 @@ class FlatpakPackageBuilder:
         manifest_file_dist.write_text(manifest_str, encoding="utf-8")
 
         builder_bin = shutil.which("flatpak-builder")
+        flatpak_bin = shutil.which("flatpak")
         if builder_bin:
             build_dir = self.flatpak_dist / "build"
             repo_dir = self.flatpak_dist / "repo"
+            bundle_file = (
+                self.dist_dir
+                / f"{self.pkg_name}_{self.metadata['version']}.flatpak"
+            )
             cmd = [
                 builder_bin,
                 "--force-clean",
@@ -132,6 +154,18 @@ class FlatpakPackageBuilder:
                 str(manifest_file_dist),
             ]
             subprocess.run(cmd, check=True)
+
+            if flatpak_bin:
+                subprocess.run(
+                    [
+                        flatpak_bin,
+                        "build-bundle",
+                        str(repo_dir),
+                        str(bundle_file),
+                        self.app_id,
+                    ],
+                    check=True,
+                )
 
         return manifest_file_dist
 
