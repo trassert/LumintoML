@@ -36,7 +36,7 @@ class ActionBar(Gtk.Box):
             height_request=config.cfg.layout.spinner_size,
         )
         self.status = Gtk.Label(
-            label=i18n.t("ready"),
+            label=i18n.cfg.ready,
             xalign=0,
             hexpand=True,
             ellipsize=Pango.EllipsizeMode.END,
@@ -45,19 +45,19 @@ class ActionBar(Gtk.Box):
 
         self.folder = Gtk.Button(
             icon_name=config.cfg.icons.folder_open,
-            tooltip_text=i18n.t("open_folder"),
+            tooltip_text=i18n.cfg.open_folder,
             valign=Gtk.Align.CENTER,
         )
         self.folder.add_css_class("circular")
 
         self.install = Gtk.Button(
-            label=i18n.t("install"), icon_name=config.cfg.icons.download
+            label=i18n.cfg.install, icon_name=config.cfg.icons.download
         )
         self.install.add_css_class("pill")
         self.install.add_css_class("suggested-action")
 
         self.play = Gtk.Button(
-            label=i18n.t("play"),
+            label=i18n.cfg.play,
             icon_name=config.cfg.icons.play,
             visible=False,
         )
@@ -85,10 +85,10 @@ class ActionBar(Gtk.Box):
         self.install.set_visible(not ready)
 
     def apply_labels(self) -> None:
-        self.status.set_text(i18n.t("ready"))
-        self.folder.set_tooltip_text(i18n.t("open_folder"))
-        self.install.set_label(i18n.t("install"))
-        self.play.set_label(i18n.t("play"))
+        self.status.set_text(i18n.cfg.ready)
+        self.folder.set_tooltip_text(i18n.cfg.open_folder)
+        self.install.set_label(i18n.cfg.install)
+        self.play.set_label(i18n.cfg.play)
 
     def set_status(self, text: str) -> None:
         if self.status.get_text() != text:

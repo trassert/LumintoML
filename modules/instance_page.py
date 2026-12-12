@@ -62,7 +62,7 @@ class InstancePage(Gtk.Box):
             "notify::active-name", lambda *_: self._on_loader_changed()
         )
 
-        self.version_row = Adw.ComboRow(title=i18n.t("minecraft_version"))
+        self.version_row = Adw.ComboRow(title=i18n.cfg.minecraft_version)
         self.version_row.set_model(Gtk.StringList.new([]))
         self.version_row.set_expression(
             Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
@@ -80,15 +80,15 @@ class InstancePage(Gtk.Box):
             xalign=1, ellipsize=Pango.EllipsizeMode.END, label="—"
         )
         self.state_label.add_css_class("dim-label")
-        self.state_row = Adw.ActionRow(title=i18n.t("status"))
+        self.state_row = Adw.ActionRow(title=i18n.cfg.status)
         self.state_row.add_prefix(self.state_icon)
         self.state_row.add_suffix(self.state_label)
 
-        self.mods_row = Adw.ExpanderRow(title=i18n.t("mods"), visible=False)
+        self.mods_row = Adw.ExpanderRow(title=i18n.cfg.mods, visible=False)
         self.mods_row.set_icon_name(config.cfg.icons.mod)
         self.add_mod_btn = Gtk.Button(
             icon_name=config.cfg.icons.add,
-            tooltip_text=i18n.t("add_mod"),
+            tooltip_text=i18n.cfg.add_mod,
             valign=Gtk.Align.CENTER,
         )
         self.add_mod_btn.add_css_class("flat")
@@ -107,10 +107,10 @@ class InstancePage(Gtk.Box):
         self.switcher.set_active_name(loader)
 
     def apply_labels(self) -> None:
-        self.version_row.set_title(i18n.t("minecraft_version"))
-        self.state_row.set_title(i18n.t("status"))
-        self.mods_row.set_title(i18n.t("mods"))
-        self.add_mod_btn.set_tooltip_text(i18n.t("add_mod"))
+        self.version_row.set_title(i18n.cfg.minecraft_version)
+        self.state_row.set_title(i18n.cfg.status)
+        self.mods_row.set_title(i18n.cfg.mods)
+        self.add_mod_btn.set_tooltip_text(i18n.cfg.add_mod)
         self._current_mods_sig = None
 
     def _on_loader_changed(self) -> None:
@@ -155,20 +155,20 @@ class InstancePage(Gtk.Box):
             installed,
         )
         if loading:
-            text, icon = i18n.t("loading_versions"), config.cfg.icons.download
+            text, icon = i18n.cfg.loading_versions, config.cfg.icons.download
         elif not version:
             text, icon = (
-                i18n.t("no_version_available"),
+                i18n.cfg.no_version_available,
                 config.cfg.icons.download,
             )
         elif installed:
             text, icon = (
-                f"{i18n.t('ready_to_play')} · {install_id}",
+                f"{i18n.cfg.ready_to_play} · {install_id}",
                 config.cfg.icons.check,
             )
         else:
             text, icon = (
-                f"{i18n.t('not_installed')} · {install_id}",
+                f"{i18n.cfg.not_installed} · {install_id}",
                 config.cfg.icons.download,
             )
 
@@ -193,9 +193,9 @@ class InstancePage(Gtk.Box):
         self._current_mods_sig = sig
 
         self.mods_row.set_subtitle(
-            f"{len(mods)} {i18n.t('installed_suffix')}"
+            f"{len(mods)} {i18n.cfg.installed_suffix}"
             if mods
-            else i18n.t("no_mods")
+            else i18n.cfg.no_mods
         )
         for row in self._mod_rows:
             self.mods_row.remove(row)
@@ -217,7 +217,7 @@ class InstancePage(Gtk.Box):
             )
             delete_btn = Gtk.Button(
                 icon_name=config.cfg.icons.remove,
-                tooltip_text=i18n.t("delete_mod"),
+                tooltip_text=i18n.cfg.delete_mod,
                 valign=Gtk.Align.CENTER,
             )
             delete_btn.add_css_class("flat")

@@ -13,6 +13,13 @@ from modules import config
 _manager: LocaleManager | None = None
 
 
+class _Untranslated:
+    """Fallback that returns attribute names as-is."""
+
+    def __getattr__(self, name: str) -> str:
+        return name
+
+
 class LocaleManager:
     """Persistent application locale with translation lookup."""
 
@@ -52,13 +59,11 @@ class LocaleManager:
             code = config.cfg.i18n.default_locale
             path = self.locales_dir / f"{code}.yml"
         self.locale = code
-        if not path.exists():
-            self.cfg = None
-            return
-        try:
-            self.cfg = ConfigManager(str(path))
-        except OSError, ValueError, yaml.YAMLError:
-            self.cfg = None
+        if path.exists():
+            try:
+                self.cfg = ConfigManager(str(path))
+            except OSError, ValueError, yaml.YAMLError:
+                self.cfg = None
 
     def set_locale(self, code: str) -> None:
         """Switch locale, persist and reload its translations."""
@@ -68,7 +73,7 @@ class LocaleManager:
             self._load_translations()
 
     def t(self, key: str, **kwargs: object) -> str:
-        """Translate a key into the active locale."""
+        """Format a translated string with placeholders."""
         if self.cfg is None:
             return key
         return self.cfg.get(key, key).format(**kwargs)
@@ -89,5 +94,15 @@ def get() -> LocaleManager | None:
 
 
 def t(key: str, **kwargs: object) -> str:
-    """Translate a key for the active locale."""
+    """Format a translated string with placeholders for the active locale."""
     return _manager.t(key, **kwargs) if _manager else key
+
+
+def __getattr__(name: str) -> object:
+    """Expose the active locale's strings as the module attribute cfg."""
+    if name != "cfg":
+        raise AttributeError(name)
+    manager = _manager
+    if manager is None or manager.cfg is None:
+        return _Untranslated()
+    return manager.cfg

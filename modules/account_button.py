@@ -23,7 +23,7 @@ class AccountButton(Gtk.MenuButton):
     """Header button with the account list."""
 
     def __init__(self, users: UserManager):
-        super().__init__(tooltip_text=i18n.t("account"))
+        super().__init__(tooltip_text=i18n.cfg.account)
         self.users = users
         self.add_css_class("flat")
 
@@ -70,7 +70,7 @@ class AccountButton(Gtk.MenuButton):
             listing.append(self._build_row(name))
 
         add_btn = Gtk.Button(
-            label=i18n.t("add_account"), icon_name=config.cfg.icons.add
+            label=i18n.cfg.add_account, icon_name=config.cfg.icons.add
         )
         add_btn.add_css_class("flat")
         add_btn.connect("clicked", self._on_add)
@@ -99,7 +99,7 @@ class AccountButton(Gtk.MenuButton):
         if len(self.users.users) > 1:
             rm_btn = Gtk.Button(
                 icon_name=config.cfg.icons.remove,
-                tooltip_text=i18n.t("remove_account"),
+                tooltip_text=i18n.cfg.remove_account,
                 valign=Gtk.Align.CENTER,
             )
             rm_btn.add_css_class("flat")
@@ -121,9 +121,9 @@ class AccountButton(Gtk.MenuButton):
         self.popdown()
         ask_name(
             self,
-            i18n.t("add_account"),
-            i18n.t("add_account_desc"),
-            i18n.t("add"),
+            i18n.cfg.add_account,
+            i18n.cfg.add_account_desc,
+            i18n.cfg.add,
             lambda n: bool(n) and n not in self.users.names(),
             self._accept_new,
         )
@@ -133,4 +133,4 @@ class AccountButton(Gtk.MenuButton):
         self.refresh()
 
     def apply_labels(self) -> None:
-        self.set_tooltip_text(i18n.t("account"))
+        self.set_tooltip_text(i18n.cfg.account)

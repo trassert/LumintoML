@@ -51,8 +51,8 @@ class _ModrinthSearchBase(Adw.Window):
         self.scroll = Gtk.ScrolledWindow(child=self.list_box, vexpand=True)
         self.scroll.add_css_class("search-scroll")
 
-        self.prev_btn = Gtk.Button(label=i18n.t("previous"), sensitive=False)
-        self.next_btn = Gtk.Button(label=i18n.t("next"), sensitive=False)
+        self.prev_btn = Gtk.Button(label=i18n.cfg.previous, sensitive=False)
+        self.next_btn = Gtk.Button(label=i18n.cfg.next, sensitive=False)
         self.prev_btn.connect(
             "clicked",
             lambda *_: self._change_page(-config.cfg.modrinth.search_limit),
@@ -154,7 +154,7 @@ class ModrinthDialog(_ModrinthSearchBase):
         service: MinecraftService,
         on_installed: Callable[[], None],
     ):
-        super().__init__(parent, i18n.t("browse_mods"), service)
+        super().__init__(parent, i18n.cfg.browse_mods, service)
         self.profile = profile
         self.loader = loader
         self.version = version
@@ -178,7 +178,7 @@ class ModrinthDialog(_ModrinthSearchBase):
         row.add_prefix(img)
         self._load_icon_async(hit.get("icon_url"), img)
 
-        author = GLib.markup_escape_text(hit.get("author", i18n.t("unknown")))
+        author = GLib.markup_escape_text(hit.get("author", i18n.cfg.unknown))
         downloads = hit.get("downloads", 0)
         details = Adw.ActionRow(
             title=i18n.t("author", name=author),
@@ -188,7 +188,7 @@ class ModrinthDialog(_ModrinthSearchBase):
 
         install_btn = Gtk.Button(
             icon_name=config.cfg.icons.download,
-            tooltip_text=i18n.t("install_mod"),
+            tooltip_text=i18n.cfg.install_mod,
             valign=Gtk.Align.CENTER,
         )
         install_btn.add_css_class("flat")

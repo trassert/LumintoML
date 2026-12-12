@@ -121,7 +121,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
         self.sidebar_toggle = Gtk.Button(
             icon_name=config.cfg.icons.sidebar_hide,
-            tooltip_text=i18n.t("toggle_profiles"),
+            tooltip_text=i18n.cfg.toggle_profiles,
         )
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
@@ -134,11 +134,11 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         self.empty = Adw.StatusPage(
             icon_name=config.cfg.icons.folder,
-            title=i18n.t("no_profile_selected"),
-            description=i18n.t("new_profile_desc"),
+            title=i18n.cfg.no_profile_selected,
+            description=i18n.cfg.new_profile_desc,
         )
         self.empty_button = Gtk.Button(
-            label=i18n.t("new_profile"), halign=Gtk.Align.CENTER
+            label=i18n.cfg.new_profile, halign=Gtk.Align.CENTER
         )
         self.empty_button.add_css_class("pill")
         self.empty_button.add_css_class("suggested-action")
@@ -221,10 +221,10 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def refresh_strings(self) -> None:
         """Re-apply translated text to persistent widgets after a locale change."""
-        self.sidebar_toggle.set_tooltip_text(i18n.t("toggle_profiles"))
-        self.empty.set_title(i18n.t("no_profile_selected"))
-        self.empty.set_description(i18n.t("new_profile_desc"))
-        self.empty_button.set_label(i18n.t("new_profile"))
+        self.sidebar_toggle.set_tooltip_text(i18n.cfg.toggle_profiles)
+        self.empty.set_title(i18n.cfg.no_profile_selected)
+        self.empty.set_description(i18n.cfg.new_profile_desc)
+        self.empty_button.set_label(i18n.cfg.new_profile)
         self.page.apply_labels()
         self.actions.apply_labels()
         self.profiles.apply_labels()
@@ -329,12 +329,12 @@ class LauncherWindow(Adw.ApplicationWindow):
     def new_profile(self) -> None:
         """Show dialog to choose between empty profile or modpack."""
         dialog = Adw.AlertDialog(
-            heading=i18n.t("new_profile"),
-            body=i18n.t("new_profile_choose"),
+            heading=i18n.cfg.new_profile,
+            body=i18n.cfg.new_profile_choose,
         )
-        dialog.add_response("cancel", i18n.t("cancel"))
-        dialog.add_response("empty", i18n.t("empty_profile"))
-        dialog.add_response("modpack", i18n.t("from_modpack"))
+        dialog.add_response("cancel", i18n.cfg.cancel)
+        dialog.add_response("empty", i18n.cfg.empty_profile)
+        dialog.add_response("modpack", i18n.cfg.from_modpack)
         dialog.set_response_appearance(
             "modpack", Adw.ResponseAppearance.SUGGESTED
         )
@@ -353,9 +353,9 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _new_empty_profile(self) -> None:
         ask_name(
             self,
-            i18n.t("new_profile"),
-            i18n.t("new_profile_name_body"),
-            i18n.t("create"),
+            i18n.cfg.new_profile,
+            i18n.cfg.new_profile_name_body,
+            i18n.cfg.create,
             lambda name: (
                 bool(name)
                 and name not in {".", ".."}
@@ -384,11 +384,11 @@ class LauncherWindow(Adw.ApplicationWindow):
     def delete_profile(self, name: str) -> None:
         """Confirm and delete a profile."""
         dialog = Adw.AlertDialog(
-            heading=i18n.t("delete_profile"),
+            heading=i18n.cfg.delete_profile,
             body=i18n.t("delete_profile_body", name=name),
         )
-        dialog.add_response("cancel", i18n.t("cancel"))
-        dialog.add_response("delete", i18n.t("delete"))
+        dialog.add_response("cancel", i18n.cfg.cancel)
+        dialog.add_response("delete", i18n.cfg.delete)
         dialog.set_response_appearance(
             "delete", Adw.ResponseAppearance.DESTRUCTIVE
         )
@@ -408,9 +408,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         """Rename a profile directory."""
         ask_name(
             self,
-            i18n.t("rename_profile"),
+            i18n.cfg.rename_profile,
             i18n.t("rename_profile_body", name=name),
-            i18n.t("rename"),
+            i18n.cfg.rename,
             lambda new_name: (
                 bool(new_name)
                 and new_name not in {".", ".."}
@@ -483,8 +483,8 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.toast(i18n.t("installation_failed", error=error))
             return
         self.preferred_version = self.page.version
-        self.actions.set_status(f"{install_id} {i18n.t('installed_suffix')}")
-        self.toast(f"{install_id} {i18n.t('installed_suffix')}")
+        self.actions.set_status(f"{install_id} {i18n.cfg.installed_suffix}")
+        self.toast(f"{install_id} {i18n.cfg.installed_suffix}")
 
     def toggle_mod(self, filename: str) -> None:
         """Toggle a mod file for the current profile."""
@@ -499,11 +499,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         if not profile:
             return
         dialog = Adw.AlertDialog(
-            heading=i18n.t("delete_mod_heading"),
+            heading=i18n.cfg.delete_mod_heading,
             body=i18n.t("delete_mod_body", filename=filename),
         )
-        dialog.add_response("cancel", i18n.t("cancel"))
-        dialog.add_response("delete", i18n.t("delete"))
+        dialog.add_response("cancel", i18n.cfg.cancel)
+        dialog.add_response("delete", i18n.cfg.delete)
         dialog.set_response_appearance(
             "delete", Adw.ResponseAppearance.DESTRUCTIVE
         )
@@ -539,7 +539,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.actions.set_status(i18n.t("error", message=error))
             self.toast(i18n.t("launch_failed", error=error))
         else:
-            self.actions.set_status(i18n.t("minecraft_closed"))
+            self.actions.set_status(i18n.cfg.minecraft_closed)
 
 
 class LauncherApp(Adw.Application):

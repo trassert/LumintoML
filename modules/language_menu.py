@@ -21,7 +21,7 @@ class LanguageMenu(Gtk.MenuButton):
     """Header button with the language list."""
 
     def __init__(self, on_change: Callable[[], None] | None = None):
-        super().__init__(tooltip_text=i18n.t("language"))
+        super().__init__(tooltip_text=i18n.cfg.language)
         self.on_change = on_change
         self.add_css_class("flat")
 

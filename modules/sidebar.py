@@ -42,19 +42,19 @@ class ProfileSidebar(Gtk.Box):
         )
         self.list.add_css_class("navigation-sidebar")
         self.placeholder = Gtk.Label(
-            label=i18n.t("no_profiles"), margin_top=24, margin_bottom=24
+            label=i18n.cfg.no_profiles, margin_top=24, margin_bottom=24
         )
         self.placeholder.add_css_class("dim-label")
         self.list.set_placeholder(self.placeholder)
         self.list.connect("selected-rows-changed", lambda *_: on_selected())
 
         self.new_btn = Gtk.Button(
-            icon_name=config.cfg.icons.add, tooltip_text=i18n.t("new_profile")
+            icon_name=config.cfg.icons.add, tooltip_text=i18n.cfg.new_profile
         )
         self.new_btn.add_css_class("flat")
         self.new_btn.connect("clicked", lambda *_: on_new())
 
-        self.header_title = Adw.WindowTitle(title=i18n.t("profiles"))
+        self.header_title = Adw.WindowTitle(title=i18n.cfg.profiles)
         header = Adw.HeaderBar(title_widget=self.header_title)
         header.pack_end(self.new_btn)
 
@@ -101,8 +101,8 @@ class ProfileSidebar(Gtk.Box):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         popover = Gtk.Popover(child=box)
         for label, cb in (
-            (i18n.t("rename"), self.on_rename),
-            (i18n.t("delete"), self.on_delete),
+            (i18n.cfg.rename, self.on_rename),
+            (i18n.cfg.delete, self.on_delete),
         ):
             btn = Gtk.Button(label=label)
             btn.add_css_class("flat")
@@ -113,7 +113,7 @@ class ProfileSidebar(Gtk.Box):
 
         menu_btn = Gtk.MenuButton(
             icon_name=config.cfg.icons.menu,
-            tooltip_text=i18n.t("profile_actions"),
+            tooltip_text=i18n.cfg.profile_actions,
             valign=Gtk.Align.CENTER,
         )
         menu_btn.add_css_class("flat")
@@ -121,6 +121,6 @@ class ProfileSidebar(Gtk.Box):
         return menu_btn
 
     def apply_labels(self) -> None:
-        self.header_title.set_title(i18n.t("profiles"))
-        self.new_btn.set_tooltip_text(i18n.t("new_profile"))
-        self.placeholder.set_label(i18n.t("no_profiles"))
+        self.header_title.set_title(i18n.cfg.profiles)
+        self.new_btn.set_tooltip_text(i18n.cfg.new_profile)
+        self.placeholder.set_label(i18n.cfg.no_profiles)
