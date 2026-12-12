@@ -106,7 +106,7 @@ class FlatpakPackageBuilder:
         desktop_file.write_text(content, encoding="utf-8")
 
     def _generate_flatpakref(self) -> None:
-        """Generates .flatpakref launcher file."""
+        """Generates .flatpakref launcher file for remote distribution."""
         ref_file_packaging = self.packaging_dir / f"{self.app_id}.flatpakref"
         ref_file_dist = self.flatpak_dist / f"{self.app_id}.flatpakref"
 
@@ -121,6 +121,20 @@ class FlatpakPackageBuilder:
         ref_file_packaging.write_text(content, encoding="utf-8")
         ref_file_dist.write_text(content, encoding="utf-8")
 
+    def _generate_local_install_script(self) -> None:
+        """Generates helper script to install from local repo."""
+        script_file = self.flatpak_dist / "install-local.sh"
+        content = (
+            "#!/bin/bash\n"
+            "set -euo pipefail\n"
+            f'REPO_DIR="$(dirname "$0")/repo"\n'
+            f'APP_ID="{self.app_id}"\n'
+            'flatpak --user remote-add --if-not-exists --no-gpg-verify local-repo "$REPO_DIR"\n'
+            'flatpak --user install -y local-repo "$APP_ID"\n'
+        )
+        script_file.write_text(content, encoding="utf-8")
+        script_file.chmod(0o755)
+
     def build(self) -> Path:
         """Creates manifest files and runs flatpak-builder if available."""
         self.flatpak_dist.mkdir(parents=True, exist_ok=True)
@@ -128,6 +142,7 @@ class FlatpakPackageBuilder:
 
         self._write_desktop_file()
         self._generate_flatpakref()
+        self._generate_local_install_script()
         manifest_data = self._generate_manifest()
 
         manifest_file_packaging = self.packaging_dir / f"{self.app_id}.json"
