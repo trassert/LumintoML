@@ -3,6 +3,8 @@ app:
   name: LumintoML
 
 files:
+  entry: main.py
+  launcher_icon: ico/x512.png
   profile_marker: .luminto
   state_file: launcher_state.yml
   mods_dir: mods
