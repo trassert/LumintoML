@@ -4,8 +4,7 @@ app:
 
 files:
   profile_marker: .luminto
-  users_file: launcher_users.json
-  i18n_file: launcher_locale.json
+  state_file: launcher_state.yml
   mods_dir: mods
   mod_ext: .jar
   disabled_ext: .disabled

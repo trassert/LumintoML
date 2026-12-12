@@ -6,6 +6,7 @@ import json
 import subprocess
 import uuid
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import minecraft_launcher_lib as mcl
 
@@ -13,35 +14,24 @@ from modules import config
 from modules.modrinth import ModrinthService
 from modules.utils_mod import extract_mod_metadata
 
+if TYPE_CHECKING:
+    from modules.settings import Settings
+
 
 class UserManager:
-    """Manage offline accounts stored in JSON."""
+    """Manage offline accounts in the shared settings store."""
 
-    def __init__(self, path: Path):
-        self.path = path
-        self.users: list[dict] = []
-        self.active: str | None = None
-        self.load()
-
-    def load(self) -> None:
-        """Load account configuration from disk."""
-        if self.path.exists():
-            try:
-                with self.path.open("r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    self.users = data.get("users", [])
-                    self.active = data.get("active")
-            except Exception:
-                self.users = []
-                self.active = None
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        data = settings.get("users") or {}
+        self.users: list[dict] = data.get("users", [])
+        self.active: str | None = data.get("active")
         if not self.users:
             self.add(config.cfg.offline.default_username)
 
     def save(self) -> None:
-        """Save account configuration to disk."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("w", encoding="utf-8") as f:
-            json.dump({"active": self.active, "users": self.users}, f, indent=2)
+        """Save account configuration to the shared settings store."""
+        self.settings.set("users", {"active": self.active, "users": self.users})
 
     def current(self) -> dict:
         """Return active user account dict."""

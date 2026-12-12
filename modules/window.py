@@ -22,6 +22,7 @@ from modules.instance_page import InstancePage  # noqa: E402
 from modules.language_menu import LanguageMenu  # noqa: E402
 from modules.modpack_dialog import ModpackDialog  # noqa: E402
 from modules.modrinth_dialog import ModrinthDialog  # noqa: E402
+from modules.settings import Settings  # noqa: E402
 from modules.sidebar import ProfileSidebar  # noqa: E402
 from modules.utils import ask_name, open_folder, run_async, wrap  # noqa: E402
 
@@ -552,9 +553,10 @@ class LauncherApp(Adw.Application):
     def on_activate(self, app: Adw.Application) -> None:
         load_css()
         root = MinecraftService.default_root()
-        i18n.init(root)
+        settings = Settings(root / config.cfg.files.state_file)
+        i18n.init(settings)
         LauncherWindow(
             MinecraftService(root),
-            UserManager(root / config.cfg.files.users_file),
+            UserManager(settings),
             application=app,
         ).present()

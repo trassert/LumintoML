@@ -11,6 +11,7 @@ description: Core project rules for all AI assistants
 - **Diagnose first, then fix.** Do not change working code for the sake of a hypothetical bug fix that has not been reproduced or confirmed. 
 - Don't add `queue_draw()`, `queue_resize()`, `queue_allocate()`.
 - **Do not use LRU cache.**
+- **All launcher settings live in one file**, managed by `modules/settings.py` (`Settings`). Add new settings as keys in that single file - never create new files for new settings.
 
 
 ### Response style:
