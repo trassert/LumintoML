@@ -15,6 +15,12 @@ mods: Mods
 no_mods: No mods in mods folder
 delete_mod: Delete mod
 delete_mod_heading: Delete Mod
+resourcepacks: Resource Packs
+no_resourcepacks: No resource packs in resourcepacks folder
+delete_resourcepack: Delete resource pack
+delete_resourcepack_heading: Delete Resource Pack
+delete_resourcepack_body: "Delete “{filename}” from the resourcepacks folder?"
+resourcepack_deleted: "Resource pack “{filename}” deleted"
 delete_profile: Delete Profile
 rename_profile: Rename Profile
 loading_versions: Loading versions…

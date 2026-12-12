@@ -12,7 +12,10 @@ import minecraft_launcher_lib as mcl
 
 from modules import config
 from modules.modrinth import ModrinthService
-from modules.utils_mod import extract_mod_metadata
+from modules.utils_mod import (
+    extract_mod_metadata,
+    extract_resourcepack_metadata,
+)
 
 if TYPE_CHECKING:
     from modules.settings import Settings
@@ -76,6 +79,7 @@ class MinecraftService:
     def __init__(self, root: Path):
         self.root = root
         self._mods_cache: dict = {}
+        self._resourcepacks_cache: dict = {}
         self._installed_cache: dict = {}
         self.modrinth = ModrinthService()
 
@@ -317,3 +321,58 @@ class MinecraftService:
         """Download a mod from Modrinth for profile."""
         mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
         return self.modrinth.download(project_id, loader, version, mods_dir)
+
+    def resourcepacks_for(self, profile: str | None) -> list[dict]:
+        """Return list of resource pack info dicts cached by directory modification time."""
+        if not profile:
+            return []
+        rp_dir = (
+            self.directory_for(profile) / config.cfg.files.resourcepacks_dir
+        )
+        if not rp_dir.is_dir():
+            return []
+        mtime = rp_dir.stat().st_mtime
+        cache_key = (profile, mtime)
+        if self._resourcepacks_cache.get("key") == cache_key:
+            return self._resourcepacks_cache["data"]
+        result = []
+        for p in rp_dir.iterdir():
+            enabled = p.name.endswith(config.cfg.files.resourcepack_ext)
+            if enabled or p.name.endswith(config.cfg.files.disabled_ext):
+                title, icon_bytes = extract_resourcepack_metadata(p)
+                result.append(
+                    {
+                        "filename": p.name,
+                        "title": title,
+                        "enabled": enabled,
+                        "icon_bytes": icon_bytes,
+                    }
+                )
+        result.sort(key=lambda x: x["title"].lower())
+        self._resourcepacks_cache = {"key": cache_key, "data": result}
+        return result
+
+    def toggle_resourcepack(self, profile: str, filename: str) -> None:
+        """Toggle a resource pack between enabled (.zip) and disabled (.disabled)."""
+        rp_dir = (
+            self.directory_for(profile) / config.cfg.files.resourcepacks_dir
+        )
+        path = rp_dir / filename
+        if path.name.endswith(config.cfg.files.disabled_ext):
+            target = rp_dir / path.name.removesuffix(
+                config.cfg.files.disabled_ext
+            )
+            path.rename(target)
+        elif path.name.endswith(config.cfg.files.resourcepack_ext):
+            target = rp_dir / f"{path.name}{config.cfg.files.disabled_ext}"
+            path.rename(target)
+
+    def delete_resourcepack(self, profile: str, filename: str) -> None:
+        """Delete a resource pack file from the profile."""
+        target = (
+            self.directory_for(profile)
+            / config.cfg.files.resourcepacks_dir
+            / filename
+        )
+        if target.exists():
+            target.unlink()

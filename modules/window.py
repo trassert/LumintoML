@@ -111,6 +111,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.on_loader_changed_ui,
             self.open_modrinth_dialog,
             self.delete_mod,
+            self.delete_resourcepack,
         )
         self.actions = ActionBar(
             self.open_instance_folder, self.install_clicked, self.play_clicked
@@ -313,6 +314,10 @@ class LauncherWindow(Adw.ApplicationWindow):
             loading=not self.page.version_row.get_sensitive(),
         )
         self.page.set_mods(self.service.mods_for(profile), self.toggle_mod)
+        self.page.set_resourcepacks(
+            self.service.resourcepacks_for(profile),
+            self.toggle_resourcepack,
+        )
         self.actions.folder.set_sensitive(bool(profile))
         self.actions.set_ready(ready)
         self.actions.install.set_sensitive(
@@ -521,6 +526,43 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.service.delete_mod(profile, filename)
         self.refresh_state()
         self.toast(i18n.t("mod_deleted", filename=filename))
+
+    def toggle_resourcepack(self, filename: str) -> None:
+        """Toggle a resource pack file for the current profile."""
+        profile = self.profiles.selected()
+        if profile:
+            self.service.toggle_resourcepack(profile, filename)
+            self.refresh_state()
+
+    def delete_resourcepack(self, filename: str) -> None:
+        """Confirm and delete a single resource pack file."""
+        profile = self.profiles.selected()
+        if not profile:
+            return
+        dialog = Adw.AlertDialog(
+            heading=i18n.cfg.delete_resourcepack_heading,
+            body=i18n.t("delete_resourcepack_body", filename=filename),
+        )
+        dialog.add_response("cancel", i18n.cfg.cancel)
+        dialog.add_response("delete", i18n.cfg.delete)
+        dialog.set_response_appearance(
+            "delete", Adw.ResponseAppearance.DESTRUCTIVE
+        )
+        dialog.set_close_response("cancel")
+        dialog.connect(
+            "response",
+            lambda _d, r: (
+                self._delete_resourcepack(profile, filename)
+                if r == "delete"
+                else None
+            ),
+        )
+        dialog.present(self)
+
+    def _delete_resourcepack(self, profile: str, filename: str) -> None:
+        self.service.delete_resourcepack(profile, filename)
+        self.refresh_state()
+        self.toast(i18n.t("resourcepack_deleted", filename=filename))
 
     def play_clicked(self) -> None:
         profile, install_id = self.profiles.selected(), self.page.install_id

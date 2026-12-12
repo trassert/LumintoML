@@ -23,3 +23,20 @@ def extract_mod_metadata(p: Path) -> tuple[str, bytes | None]:
             return name, z.read(icon.lstrip("/")) if icon else None
     except Exception:
         return name, None
+
+
+def extract_resourcepack_metadata(p: Path) -> tuple[str, bytes | None]:
+    """Return resource pack title and icon bytes."""
+    name = p.stem.translate(str.maketrans("-_", "  ")).title()
+    try:
+        with zipfile.ZipFile(p) as z:
+            meta = json.loads(z.read("pack.mcmeta"))
+            desc = meta.get("pack", {}).get("description", "")
+            if isinstance(desc, str) and desc.strip():
+                name = desc.strip()
+            icon_data = None
+            if "pack.png" in z.namelist():
+                icon_data = z.read("pack.png")
+            return name, icon_data
+    except Exception:
+        return name, None

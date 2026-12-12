@@ -1,4 +1,4 @@
-"""Instance page widget for version/loader/mod management."""
+"""Instance page widget for version/loader/mod/resourcepack management."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class InstancePage(Gtk.Box):
-    """Loader, version and installed state of one instance."""
+    """Loader, version, mods, resourcepacks and installed state of one instance."""
 
     def __init__(
         self,
@@ -29,6 +29,7 @@ class InstancePage(Gtk.Box):
         on_loader_changed: Callable,
         on_add_mod: Callable,
         on_delete_mod: Callable[[str], None],
+        on_delete_resourcepack: Callable[[str], None],
     ):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL,
@@ -46,7 +47,9 @@ class InstancePage(Gtk.Box):
         self.on_version_changed = on_version_changed
         self.on_add_mod = on_add_mod
         self.on_delete_mod = on_delete_mod
+        self.on_delete_resourcepack = on_delete_resourcepack
         self._current_mods_sig: tuple | None = ()
+        self._current_resourcepacks_sig: tuple | None = ()
 
         self.switcher = Adw.ToggleGroup(
             homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER
@@ -96,10 +99,17 @@ class InstancePage(Gtk.Box):
         self.mods_row.add_suffix(self.add_mod_btn)
         self._mod_rows: list[Adw.ActionRow] = []
 
+        self.resourcepacks_row = Adw.ExpanderRow(
+            title=i18n.cfg.resourcepacks, visible=False
+        )
+        self.resourcepacks_row.set_icon_name(config.cfg.icons.resourcepack)
+        self._resourcepack_rows: list[Adw.ActionRow] = []
+
         group = Adw.PreferencesGroup()
         group.add(self.version_row)
         group.add(self.state_row)
         group.add(self.mods_row)
+        group.add(self.resourcepacks_row)
         self.append(self.switcher)
         self.append(group)
 
@@ -111,7 +121,9 @@ class InstancePage(Gtk.Box):
         self.state_row.set_title(i18n.cfg.status)
         self.mods_row.set_title(i18n.cfg.mods)
         self.add_mod_btn.set_tooltip_text(i18n.cfg.add_mod)
+        self.resourcepacks_row.set_title(i18n.cfg.resourcepacks)
         self._current_mods_sig = None
+        self._current_resourcepacks_sig = None
 
     def _on_loader_changed(self) -> None:
         self.loader = (
@@ -231,3 +243,53 @@ class InstancePage(Gtk.Box):
             row.add_suffix(suffix)
             self.mods_row.add_row(row)
             self._mod_rows.append(row)
+
+    def set_resourcepacks(
+        self, resourcepacks: list[dict], on_toggle: Callable[[str], None]
+    ) -> None:
+        self.resourcepacks_row.set_visible(True)
+
+        sig = tuple((rp["filename"], rp["enabled"]) for rp in resourcepacks)
+        if sig == self._current_resourcepacks_sig:
+            return
+        self._current_resourcepacks_sig = sig
+
+        self.resourcepacks_row.set_subtitle(
+            f"{len(resourcepacks)} {i18n.cfg.installed_suffix}"
+            if resourcepacks
+            else i18n.cfg.no_resourcepacks
+        )
+        for row in self._resourcepack_rows:
+            self.resourcepacks_row.remove(row)
+        self._resourcepack_rows.clear()
+
+        for rp in resourcepacks:
+            title = GLib.markup_escape_text(rp["title"])
+            row = Adw.ActionRow(title=title)
+            image = Gtk.Image.new_from_icon_name(config.cfg.icons.resourcepack)
+            if rp["icon_bytes"]:
+                with contextlib.suppress(GLib.Error):
+                    image.set_from_pixbuf(pixbuf_from_bytes(rp["icon_bytes"]))
+            row.add_prefix(image)
+
+            switch = Gtk.Switch(active=rp["enabled"], valign=Gtk.Align.CENTER)
+            switch.connect(
+                "state-set",
+                lambda _sw, _st, fn=rp["filename"]: (on_toggle(fn), False)[1],
+            )
+            delete_btn = Gtk.Button(
+                icon_name=config.cfg.icons.remove,
+                tooltip_text=i18n.cfg.delete_resourcepack,
+                valign=Gtk.Align.CENTER,
+            )
+            delete_btn.add_css_class("flat")
+            delete_btn.connect(
+                "clicked",
+                lambda _b, fn=rp["filename"]: self.on_delete_resourcepack(fn),
+            )
+            suffix = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            suffix.append(delete_btn)
+            suffix.append(switch)
+            row.add_suffix(suffix)
+            self.resourcepacks_row.add_row(row)
+            self._resourcepack_rows.append(row)

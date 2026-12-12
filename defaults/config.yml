@@ -7,6 +7,8 @@ files:
   state_file: launcher_state.yml
   mods_dir: mods
   mod_ext: .jar
+  resourcepacks_dir: resourcepacks
+  resourcepack_ext: .zip
   disabled_ext: .disabled
   mrpack_index: modrinth.index.json
   mrpack_overrides_prefix: overrides
@@ -43,6 +45,7 @@ loaders:
 
 icons:
   mod: application-x-addon-symbolic
+  resourcepack: image-x-generic-symbolic
   language: applications-office-symbolic
   sidebar_show: sidebar-show-symbolic
   sidebar_hide: sidebar-hide-symbolic
