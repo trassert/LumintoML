@@ -255,7 +255,9 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.page.set_state(None, None, False, loading=False)
             self.toast(f"Could not load versions: {error}")
             return
-        self.page.set_versions(loader, versions or [], self.preferred_version)
+        self.page.set_versions(
+            loader, versions or [], self.preferred_version, self.installed_ids
+        )
         self.refresh_state()
 
     def refresh_state(self) -> None:

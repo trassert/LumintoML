@@ -113,7 +113,11 @@ class InstancePage(Gtk.Box):
         self.on_loader_changed()
 
     def set_versions(
-        self, loader: str, versions: list[str], preferred: str | None
+        self,
+        loader: str,
+        versions: list[str],
+        preferred: str | None,
+        installed_ids: set[str] | None = None,
     ) -> None:
         if loader != self.loader:
             return
@@ -121,7 +125,14 @@ class InstancePage(Gtk.Box):
         self.version_row.set_model(model)
         self.version_row.set_sensitive(bool(versions))
         if versions:
-            idx = versions.index(preferred) if preferred in versions else 0
+            if preferred and preferred in versions:
+                idx = versions.index(preferred)
+            elif installed_ids and (
+                matches := [v for v in versions if v in installed_ids]
+            ):
+                idx = versions.index(matches[0])
+            else:
+                idx = 0
             self.version_row.set_selected(idx)
 
     def set_state(
