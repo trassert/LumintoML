@@ -26,6 +26,29 @@ def _clean_description(desc: object) -> str:
     return ""
 
 
+def _resolve_icon_path(icon: object, z: zipfile.ZipFile) -> bytes | None:
+    """Resolve icon path from mod metadata, handling dict/string/none cases."""
+    if isinstance(icon, dict):
+        try:
+            key = max(icon, key=int)
+        except (ValueError, TypeError):
+            key = list(icon.keys())[0]
+        icon_path = icon[key]
+    elif isinstance(icon, str):
+        icon_path = icon
+    else:
+        return None
+
+    icon_path = icon_path.lstrip("/")
+    if not icon_path:
+        return None
+
+    try:
+        return z.read(icon_path)
+    except KeyError:
+        return None
+
+
 def extract_mod_metadata(p: Path) -> tuple[str, bytes | None]:
     """Return mod title and icon bytes."""
     name = p.stem.translate(str.maketrans("-_", "  ")).title()
@@ -33,10 +56,9 @@ def extract_mod_metadata(p: Path) -> tuple[str, bytes | None]:
         with zipfile.ZipFile(p) as z:
             meta = json.loads(z.read("fabric.mod.json"))
             name = meta.get("name", name)
-            icon = meta.get("icon") or ""
-            if isinstance(icon, dict):
-                icon = icon[max(icon, key=int)]
-            return name, z.read(icon.lstrip("/")) if icon else None
+            icon = meta.get("icon")
+            icon_bytes = _resolve_icon_path(icon, z)
+            return name, icon_bytes
     except Exception:
         return name, None
 

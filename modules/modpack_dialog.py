@@ -39,7 +39,6 @@ class ModpackDialog(_ModrinthSearchBase):
 
         self.loader = config.cfg.loaders.list[1][0]
 
-        # Filter - only loader for modpacks (version comes from modpack metadata)
         loaders = [
             loader[0]
             for loader in config.cfg.loaders.list
@@ -59,7 +58,6 @@ class ModpackDialog(_ModrinthSearchBase):
         lg.add(self.loader_row)
         filters.append(lg)
 
-        # Insert filters after search entry (index 1)
         self.box.insert_child_after(filters, self.search_entry)
 
         self.status_spinner = Adw.Spinner(
@@ -107,7 +105,6 @@ class ModpackDialog(_ModrinthSearchBase):
             self._do_search()
 
     def _fetch(self, offset: int):
-        # Search without game version filter - modpack metadata determines version
         return self.modrinth.search_modpacks(
             self.query, self.loader, "", offset
         )
@@ -208,15 +205,13 @@ class ModpackDialog(_ModrinthSearchBase):
         if not versions_data:
             raise ModrinthError(project_id)
 
-        # Find the latest version (first in list is already sorted by date desc)
-        # that has the highest game version
         best_version = None
         best_game_version = None
         for v in versions_data:
             game_versions = v.get("game_versions", [])
             if not game_versions:
                 continue
-            # Take the first/highest game version for this modpack version
+
             gv = game_versions[0]
             if best_version is None or gv > best_game_version:
                 best_version = v

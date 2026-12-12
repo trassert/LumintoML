@@ -79,7 +79,7 @@ class _ModrinthSearchBase(Adw.Window):
             margin_end=12,
         )
         self.box.append(self.search_entry)
-        # Filters should be inserted here by subclasses before scroll
+
         self.box.append(self.scroll)
         self.box.append(paginator)
 
