@@ -10,6 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import (  # noqa: E402
     Adw,
     Gdk,
+    Gio,
     GLib,
     Gtk,
 )
@@ -84,9 +85,16 @@ def load_css() -> None:
 class LauncherWindow(Adw.ApplicationWindow):
     """Main window: sidebar + instance page + action bar."""
 
-    def __init__(self, service: MinecraftService, users: UserManager, **kwargs):
+    def __init__(
+        self,
+        service: MinecraftService,
+        users: UserManager,
+        settings: Settings,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.service = service
+        self.settings = settings
         self.busy = False
         self.progress_max = 1
         self.installed_ids: set[str] = set()
@@ -118,6 +126,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.open_instance_folder, self.install_clicked, self.play_clicked
         )
         self.accounts = AccountButton(users)
+        self.settings_button = Gtk.MenuButton(
+            icon_name="emblem-system-symbolic", tooltip_text="Settings"
+        )
+        self.settings_button.add_css_class("flat")
+        self.settings_menu = Gio.Menu()
+        self.settings_menu.append("Language", "app.language")
+        self.settings_button.set_menu_model(self.settings_menu)
 
         self.title_widget = Adw.WindowTitle(
             title=config.cfg.app.name, subtitle=""
@@ -129,10 +144,23 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
         self.language = LanguageMenu(on_change=self.refresh_strings)
+        self.settings_button = Gtk.MenuButton(
+            icon_name="emblem-system-symbolic", tooltip_text="Settings"
+        )
+        self.settings_button.add_css_class("flat")
+        self.settings_menu = Gio.Menu()
+        self.settings_menu.append("Language", "app.language")
+        self.settings_button.set_menu_model(self.settings_menu)
+
+        self.add_action(Gio.SimpleAction.new("language", None))
+        self.lookup_action("language").connect(
+            "activate", self._open_language_dialog
+        )
 
         header = Adw.HeaderBar(title_widget=self.title_widget)
         header.pack_start(self.sidebar_toggle)
         header.pack_end(self.language)
+        header.pack_end(self.settings_button)
         header.pack_end(self.accounts)
 
         self.empty = Adw.StatusPage(
@@ -209,6 +237,39 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
 
     def _sync_toggle_icon(self, *_args) -> None:
+        shown = self.split.get_show_sidebar()
+        self.sidebar_toggle.set_icon_name(
+            config.cfg.icons.sidebar_hide
+            if shown
+            else config.cfg.icons.sidebar_show
+        )
+
+    def _open_language_dialog(self, *_) -> None:
+        dialog = Adw.Window(title="Language")
+        list_box = Gtk.ListBox()
+        list_box.add_css_class("boxed-list")
+
+        for code, title in config.cfg.i18n.locales:
+            row = Adw.ActionRow(title=title)
+            if code == self.settings.get(
+                "locale", config.cfg.i18n.default_locale
+            ):
+                check = Gtk.Image.new_from_icon_name("object-select-symbolic")
+                row.add_suffix(check)
+            row.connect("activated", self._change_language, code, dialog)
+            list_box.append(row)
+
+        dialog.set_content(list_box)
+        dialog.set_modal(True)
+        dialog.set_transient_for(self)
+        dialog.present()
+
+    def _change_language(self, row, code, dialog) -> None:
+        i18n.get().set_locale(code)
+        dialog.destroy()
+        self.refresh_strings()
+
+    def _on_settings_toggled(self, *_args) -> None:
         shown = self.split.get_show_sidebar()
         self.sidebar_toggle.set_icon_name(
             config.cfg.icons.sidebar_hide
@@ -609,5 +670,6 @@ class LauncherApp(Adw.Application):
         LauncherWindow(
             MinecraftService(root),
             UserManager(settings),
+            settings,
             application=app,
         ).present()
