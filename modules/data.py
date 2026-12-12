@@ -253,8 +253,37 @@ class MinecraftService:
             callback=callback,
         )
 
+    def _update_options_resourcepacks(self, profile: str) -> None:
+        """Update options.txt in the profile with currently enabled resource packs."""
+        options_file = self.directory_for(profile) / "options.txt"
+        if not options_file.exists():
+            return
+
+        resourcepacks = self.resourcepacks_for(profile)
+        enabled_packs = [
+            f"file/{rp['filename']}" for rp in resourcepacks if rp["enabled"]
+        ]
+        enabled_str = (
+            f"resourcePacks:[{','.join(map(json.dumps, enabled_packs))}]"
+        )
+
+        lines = options_file.read_text(encoding="utf-8").splitlines()
+        new_lines = []
+        found = False
+        for line in lines:
+            if line.startswith("resourcePacks:"):
+                new_lines.append(enabled_str)
+                found = True
+            else:
+                new_lines.append(line)
+        if not found:
+            new_lines.append(enabled_str)
+
+        options_file.write_text("\n".join(new_lines), encoding="utf-8")
+
     def launch(self, profile: str, install_id: str, user: dict) -> None:
         """Launch Minecraft instance."""
+        self._update_options_resourcepacks(profile)
         options = {
             "username": user["name"],
             "uuid": user.get("uuid", config.cfg.offline.uuid),
