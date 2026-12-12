@@ -12,5 +12,5 @@
 ### Supported features:
 - [x] Profiles - allows you to easily manage multiple installations of Minecraft at once.
 - [x] Popular mod loaders: Fabric, Forge, Neoforge, Vanilla
-- [x] Download mods, modpacks from Modrinth
-- [x] Enable & disable mods
+- [x] Download mods, modpacks, resourcepacks from Modrinth
+- [x] Enable, disable, delete mods & resourcepacks
