@@ -12,7 +12,7 @@ gi.require_version("Pango", "1.0")
 
 from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
-from modules import config  # noqa: E402
+from modules import config, i18n  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -36,7 +36,7 @@ class ActionBar(Gtk.Box):
             height_request=config.cfg.layout.spinner_size,
         )
         self.status = Gtk.Label(
-            label="Ready",
+            label=i18n.t("ready"),
             xalign=0,
             hexpand=True,
             ellipsize=Pango.EllipsizeMode.END,
@@ -45,19 +45,21 @@ class ActionBar(Gtk.Box):
 
         self.folder = Gtk.Button(
             icon_name=config.cfg.icons.folder_open,
-            tooltip_text="Open instance folder",
+            tooltip_text=i18n.t("open_folder"),
             valign=Gtk.Align.CENTER,
         )
         self.folder.add_css_class("circular")
 
         self.install = Gtk.Button(
-            label="Install", icon_name=config.cfg.icons.download
+            label=i18n.t("install"), icon_name=config.cfg.icons.download
         )
         self.install.add_css_class("pill")
         self.install.add_css_class("suggested-action")
 
         self.play = Gtk.Button(
-            label="Play", icon_name=config.cfg.icons.play, visible=False
+            label=i18n.t("play"),
+            icon_name=config.cfg.icons.play,
+            visible=False,
         )
         self.play.add_css_class("pill")
         self.play.add_css_class("suggested-action")
@@ -81,6 +83,12 @@ class ActionBar(Gtk.Box):
     def set_ready(self, ready: bool) -> None:
         self.play.set_visible(ready)
         self.install.set_visible(not ready)
+
+    def apply_labels(self) -> None:
+        self.status.set_text(i18n.t("ready"))
+        self.folder.set_tooltip_text(i18n.t("open_folder"))
+        self.install.set_label(i18n.t("install"))
+        self.play.set_label(i18n.t("play"))
 
     def set_status(self, text: str) -> None:
         if self.status.get_text() != text:

@@ -11,7 +11,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, GdkPixbuf, Gtk  # noqa: E402
 
-from modules import config  # noqa: E402
+from modules import config, i18n  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,21 +41,22 @@ class ProfileSidebar(Gtk.Box):
             activate_on_single_click=True,
         )
         self.list.add_css_class("navigation-sidebar")
-        placeholder = Gtk.Label(
-            label="No profiles yet", margin_top=24, margin_bottom=24
+        self.placeholder = Gtk.Label(
+            label=i18n.t("no_profiles"), margin_top=24, margin_bottom=24
         )
-        placeholder.add_css_class("dim-label")
-        self.list.set_placeholder(placeholder)
+        self.placeholder.add_css_class("dim-label")
+        self.list.set_placeholder(self.placeholder)
         self.list.connect("selected-rows-changed", lambda *_: on_selected())
 
-        new_btn = Gtk.Button(
-            icon_name=config.cfg.icons.add, tooltip_text="New profile"
+        self.new_btn = Gtk.Button(
+            icon_name=config.cfg.icons.add, tooltip_text=i18n.t("new_profile")
         )
-        new_btn.add_css_class("flat")
-        new_btn.connect("clicked", lambda *_: on_new())
+        self.new_btn.add_css_class("flat")
+        self.new_btn.connect("clicked", lambda *_: on_new())
 
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Profiles"))
-        header.pack_end(new_btn)
+        self.header_title = Adw.WindowTitle(title=i18n.t("profiles"))
+        header = Adw.HeaderBar(title_widget=self.header_title)
+        header.pack_end(self.new_btn)
 
         view = Adw.ToolbarView()
         view.add_top_bar(header)
@@ -100,8 +101,8 @@ class ProfileSidebar(Gtk.Box):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         popover = Gtk.Popover(child=box)
         for label, cb in (
-            ("Rename", self.on_rename),
-            ("Delete", self.on_delete),
+            (i18n.t("rename"), self.on_rename),
+            (i18n.t("delete"), self.on_delete),
         ):
             btn = Gtk.Button(label=label)
             btn.add_css_class("flat")
@@ -112,9 +113,14 @@ class ProfileSidebar(Gtk.Box):
 
         menu_btn = Gtk.MenuButton(
             icon_name=config.cfg.icons.menu,
-            tooltip_text="Profile actions",
+            tooltip_text=i18n.t("profile_actions"),
             valign=Gtk.Align.CENTER,
         )
         menu_btn.add_css_class("flat")
         menu_btn.set_popover(popover)
         return menu_btn
+
+    def apply_labels(self) -> None:
+        self.header_title.set_title(i18n.t("profiles"))
+        self.new_btn.set_tooltip_text(i18n.t("new_profile"))
+        self.placeholder.set_label(i18n.t("no_profiles"))

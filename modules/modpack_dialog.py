@@ -13,7 +13,7 @@ gi.require_version("Pango", "1.0")
 
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
-from modules import config  # noqa: E402
+from modules import config, i18n  # noqa: E402
 from modules.modrinth import ModrinthError  # noqa: E402
 from modules.modrinth_dialog import _ModrinthSearchBase  # noqa: E402
 from modules.utils import run_async  # noqa: E402
@@ -33,7 +33,7 @@ class ModpackDialog(_ModrinthSearchBase):
         service: MinecraftService,
         on_created: Callable[[str, str | None], None],
     ):
-        super().__init__(parent, "Browse Modpacks", service)
+        super().__init__(parent, i18n.t("browse_modpacks"), service)
         self.on_created = on_created
         self._updating = False
 
@@ -45,7 +45,7 @@ class ModpackDialog(_ModrinthSearchBase):
             for loader in config.cfg.loaders.list
             if loader[0] != config.cfg.loaders.vanilla
         ]
-        self.loader_row = Adw.ComboRow(title="Mod loader")
+        self.loader_row = Adw.ComboRow(title=i18n.t("mod_loader"))
         self.loader_row.set_model(Gtk.StringList.new(loaders))
         self.loader_row.set_expression(
             Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
@@ -71,7 +71,7 @@ class ModpackDialog(_ModrinthSearchBase):
             label="", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
         )
         self.status_label.add_css_class("dim-label")
-        self.cancel_btn = Gtk.Button(label="Cancel", visible=False)
+        self.cancel_btn = Gtk.Button(label=i18n.t("cancel"), visible=False)
         self.cancel_btn.add_css_class("flat")
         self.cancel_btn.add_css_class("destructive-action")
         self.cancel_btn.connect("clicked", self._on_cancel)
@@ -121,16 +121,17 @@ class ModpackDialog(_ModrinthSearchBase):
         row.add_prefix(img)
         self._load_icon_async(hit.get("icon_url"), img)
 
-        author = GLib.markup_escape_text(hit.get("author", "Unknown"))
+        author = GLib.markup_escape_text(hit.get("author", i18n.t("unknown")))
         downloads = hit.get("downloads", 0)
         details = Adw.ActionRow(
-            title=f"Author: {author}", subtitle=f"Downloads: {downloads:,}"
+            title=i18n.t("author", name=author),
+            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
         )
         row.add_row(details)
 
         install_btn = Gtk.Button(
             icon_name=config.cfg.icons.download,
-            tooltip_text="Create profile from modpack",
+            tooltip_text=i18n.t("install_modpack"),
             valign=Gtk.Align.CENTER,
         )
         install_btn.add_css_class("flat")
@@ -155,7 +156,9 @@ class ModpackDialog(_ModrinthSearchBase):
         self.progress_max = 1
         self.cancel_btn.set_visible(True)
         self.cancel_btn.set_sensitive(True)
-        self.status_label.set_text(f"Installing {project_title}…")
+        self.status_label.set_text(
+            i18n.t("installing_modpack", title=project_title)
+        )
         callback = {
             "setStatus": lambda text: self._report(
                 self.status_label.set_text, text
@@ -178,7 +181,7 @@ class ModpackDialog(_ModrinthSearchBase):
         """Stop the install at the next progress event."""
         self._cancel = True
         self.cancel_btn.set_sensitive(False)
-        self.status_label.set_text("Cancelling…")
+        self.status_label.set_text(i18n.t("cancelling"))
 
     def _report(self, fn: Callable, *args) -> None:
         """Schedule a UI update, aborting the install when cancelled."""
@@ -280,13 +283,13 @@ class ModpackDialog(_ModrinthSearchBase):
                     lambda *_: None,
                 )
             if self._cancel:
-                self.status_label.set_text("Install cancelled")
+                self.status_label.set_text(i18n.t("install_cancelled"))
                 GLib.timeout_add(
                     config.cfg.layout.toast_timeout * 1000,
                     self._clear_cancel_status,
                 )
             else:
-                self.status_label.set_text(f"Error: {error}")
+                self.status_label.set_text(i18n.t("error", message=error))
         elif result:
             profile_name, minecraft_version = result
             self.status_label.set_text("")
@@ -295,6 +298,6 @@ class ModpackDialog(_ModrinthSearchBase):
 
     def _clear_cancel_status(self) -> bool:
         """Hide the cancellation notice once it has had time to be read."""
-        if self.status_label.get_text() == "Install cancelled":
+        if self.status_label.get_text() == i18n.t("install_cancelled"):
             self.status_label.set_text("")
         return False

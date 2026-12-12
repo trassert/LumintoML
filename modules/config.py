@@ -1,5 +1,3 @@
-"""Application constants and user configuration."""
-
 from pathlib import Path
 
 from sycm import ConfigManager

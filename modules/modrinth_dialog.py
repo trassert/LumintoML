@@ -11,7 +11,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from modules import config  # noqa: E402
+from modules import config, i18n  # noqa: E402
 from modules.utils import pixbuf_from_bytes, run_async  # noqa: E402
 
 if TYPE_CHECKING:
@@ -41,7 +41,9 @@ class _ModrinthSearchBase(Adw.Window):
         self._search_timer_id: int | None = None
         self._request = 0
 
-        self.search_entry = Gtk.SearchEntry(placeholder_text=f"Search {title}…")
+        self.search_entry = Gtk.SearchEntry(
+            placeholder_text=i18n.t("search", title=title)
+        )
         self.search_entry.connect("search-changed", self._on_search)
 
         self.list_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -49,8 +51,8 @@ class _ModrinthSearchBase(Adw.Window):
         self.scroll = Gtk.ScrolledWindow(child=self.list_box, vexpand=True)
         self.scroll.add_css_class("search-scroll")
 
-        self.prev_btn = Gtk.Button(label="Previous", sensitive=False)
-        self.next_btn = Gtk.Button(label="Next", sensitive=False)
+        self.prev_btn = Gtk.Button(label=i18n.t("previous"), sensitive=False)
+        self.next_btn = Gtk.Button(label=i18n.t("next"), sensitive=False)
         self.prev_btn.connect(
             "clicked",
             lambda *_: self._change_page(-config.cfg.modrinth.search_limit),
@@ -152,13 +154,13 @@ class ModrinthDialog(_ModrinthSearchBase):
         service: MinecraftService,
         on_installed: Callable[[], None],
     ):
-        super().__init__(parent, "Browse Mods", service)
+        super().__init__(parent, i18n.t("browse_mods"), service)
         self.profile = profile
         self.loader = loader
         self.version = version
         self.on_installed = on_installed
         self.search_entry.set_placeholder_text(
-            f"Search Modrinth ({loader.capitalize()} {version})…"
+            i18n.t("search_mods", loader=loader.capitalize(), version=version)
         )
         self._do_search()
 
@@ -176,16 +178,17 @@ class ModrinthDialog(_ModrinthSearchBase):
         row.add_prefix(img)
         self._load_icon_async(hit.get("icon_url"), img)
 
-        author = GLib.markup_escape_text(hit.get("author", "Unknown"))
+        author = GLib.markup_escape_text(hit.get("author", i18n.t("unknown")))
         downloads = hit.get("downloads", 0)
         details = Adw.ActionRow(
-            title=f"Author: {author}", subtitle=f"Downloads: {downloads:,}"
+            title=i18n.t("author", name=author),
+            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
         )
         row.add_row(details)
 
         install_btn = Gtk.Button(
             icon_name=config.cfg.icons.download,
-            tooltip_text="Install mod",
+            tooltip_text=i18n.t("install_mod"),
             valign=Gtk.Align.CENTER,
         )
         install_btn.add_css_class("flat")

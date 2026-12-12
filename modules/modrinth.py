@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import requests
 
-from . import config
+from . import config, i18n
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -18,7 +18,7 @@ class ModrinthError(Exception):
     """Base exception for Modrinth service errors."""
 
     def __init__(self, project_id: str) -> None:
-        super().__init__(f"No compatible version for {project_id}")
+        super().__init__(i18n.t("no_compatible_version", project_id=project_id))
 
 
 class ModrinthService:

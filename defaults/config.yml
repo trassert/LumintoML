@@ -5,6 +5,7 @@ app:
 files:
   profile_marker: .luminto
   users_file: launcher_users.json
+  i18n_file: launcher_locale.json
   mods_dir: mods
   mod_ext: .jar
   disabled_ext: .disabled
@@ -43,6 +44,7 @@ loaders:
 
 icons:
   mod: application-x-addon-symbolic
+  language: applications-office-symbolic
   sidebar_show: sidebar-show-symbolic
   sidebar_hide: sidebar-hide-symbolic
   folder: folder-symbolic
@@ -64,3 +66,10 @@ modrinth:
   search_limit: 20
   user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
   timeout: 10
+
+i18n:
+  default_locale: en
+  locales_dir: i18n
+  locales:
+    - [en, English]
+    - [ru, Русский]

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
 
-from modules import config
+from modules import config, i18n
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -66,7 +66,7 @@ def ask_name(
         entry.set_text(initial_value)
     dialog = Adw.AlertDialog(heading=heading, body=body)
     dialog.set_extra_child(entry)
-    dialog.add_response("cancel", "Cancel")
+    dialog.add_response("cancel", i18n.t("cancel"))
     dialog.add_response("accept", action)
     dialog.set_response_appearance("accept", Adw.ResponseAppearance.SUGGESTED)
     dialog.set_default_response("accept")

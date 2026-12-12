@@ -14,11 +14,12 @@ from gi.repository import (  # noqa: E402
     Gtk,
 )
 
-from modules import config  # noqa: E402
+from modules import config, i18n  # noqa: E402
 from modules.account_button import AccountButton  # noqa: E402
 from modules.action_bar import ActionBar  # noqa: E402
 from modules.data import MinecraftService, UserManager  # noqa: E402
 from modules.instance_page import InstancePage  # noqa: E402
+from modules.language_menu import LanguageMenu  # noqa: E402
 from modules.modpack_dialog import ModpackDialog  # noqa: E402
 from modules.modrinth_dialog import ModrinthDialog  # noqa: E402
 from modules.sidebar import ProfileSidebar  # noqa: E402
@@ -120,25 +121,29 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
         self.sidebar_toggle = Gtk.Button(
             icon_name=config.cfg.icons.sidebar_hide,
-            tooltip_text="Toggle profiles",
+            tooltip_text=i18n.t("toggle_profiles"),
         )
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
+        self.language = LanguageMenu(on_change=self.refresh_strings)
 
         header = Adw.HeaderBar(title_widget=self.title_widget)
         header.pack_start(self.sidebar_toggle)
+        header.pack_end(self.language)
         header.pack_end(self.accounts)
 
-        empty = Adw.StatusPage(
+        self.empty = Adw.StatusPage(
             icon_name=config.cfg.icons.folder,
-            title="No profile selected",
-            description="Create a profile to install and launch Minecraft.",
+            title=i18n.t("no_profile_selected"),
+            description=i18n.t("new_profile_desc"),
         )
-        empty_button = Gtk.Button(label="New Profile", halign=Gtk.Align.CENTER)
-        empty_button.add_css_class("pill")
-        empty_button.add_css_class("suggested-action")
-        empty_button.connect("clicked", lambda *_: self.new_profile())
-        empty.set_child(empty_button)
+        self.empty_button = Gtk.Button(
+            label=i18n.t("new_profile"), halign=Gtk.Align.CENTER
+        )
+        self.empty_button.add_css_class("pill")
+        self.empty_button.add_css_class("suggested-action")
+        self.empty_button.connect("clicked", lambda *_: self.new_profile())
+        self.empty.set_child(self.empty_button)
 
         scroll = Gtk.ScrolledWindow(
             child=Adw.Clamp(
@@ -151,7 +156,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
         self.stack = Gtk.Stack()
-        self.stack.add_named(empty, "empty")
+        self.stack.add_named(self.empty, "empty")
         self.stack.add_named(scroll, "main")
 
         island = Adw.Clamp(
@@ -214,6 +219,19 @@ class LauncherWindow(Adw.ApplicationWindow):
         if not self.split.get_collapsed():
             self._sidebar_pinned = shown
 
+    def refresh_strings(self) -> None:
+        """Re-apply translated text to persistent widgets after a locale change."""
+        self.sidebar_toggle.set_tooltip_text(i18n.t("toggle_profiles"))
+        self.empty.set_title(i18n.t("no_profile_selected"))
+        self.empty.set_description(i18n.t("new_profile_desc"))
+        self.empty_button.set_label(i18n.t("new_profile"))
+        self.page.apply_labels()
+        self.actions.apply_labels()
+        self.profiles.apply_labels()
+        self.accounts.apply_labels()
+        self.language.refresh()
+        self.refresh_state()
+
     def reload_profiles(self, select: str | None = None) -> None:
         self.profiles.reload(self.service.profiles(), select)
         self.refresh_state()
@@ -253,7 +271,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     ) -> None:
         if error:
             self.page.set_state(None, None, False, loading=False)
-            self.toast(f"Could not load versions: {error}")
+            self.toast(i18n.t("could_not_load_versions", error=error))
             return
         self.page.set_versions(
             loader, versions or [], self.preferred_version, self.installed_ids
@@ -311,12 +329,12 @@ class LauncherWindow(Adw.ApplicationWindow):
     def new_profile(self) -> None:
         """Show dialog to choose between empty profile or modpack."""
         dialog = Adw.AlertDialog(
-            heading="New Profile",
-            body="Choose how to create the new profile:",
+            heading=i18n.t("new_profile"),
+            body=i18n.t("new_profile_choose"),
         )
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("empty", "Empty Profile")
-        dialog.add_response("modpack", "From Modrinth Modpack")
+        dialog.add_response("cancel", i18n.t("cancel"))
+        dialog.add_response("empty", i18n.t("empty_profile"))
+        dialog.add_response("modpack", i18n.t("from_modpack"))
         dialog.set_response_appearance(
             "modpack", Adw.ResponseAppearance.SUGGESTED
         )
@@ -335,9 +353,9 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _new_empty_profile(self) -> None:
         ask_name(
             self,
-            "New Profile",
-            "Name of the directory that will hold this instance.",
-            "Create",
+            i18n.t("new_profile"),
+            i18n.t("new_profile_name_body"),
+            i18n.t("create"),
             lambda name: (
                 bool(name)
                 and name not in {".", ".."}
@@ -356,21 +374,21 @@ class LauncherWindow(Adw.ApplicationWindow):
         if minecraft_version:
             self.preferred_version = minecraft_version
         self.reload_profiles(profile_name)
-        self.toast(f"Profile “{profile_name}” created from modpack")
+        self.toast(i18n.t("profile_created_modpack", name=profile_name))
 
     def _create_profile(self, name: str) -> None:
         self.service.create_profile(name)
         self.reload_profiles(name)
-        self.toast(f"Profile “{name}” created")
+        self.toast(i18n.t("profile_created", name=name))
 
     def delete_profile(self, name: str) -> None:
         """Confirm and delete a profile."""
         dialog = Adw.AlertDialog(
-            heading="Delete Profile",
-            body=f"Delete “{name}” and all of its contents?",
+            heading=i18n.t("delete_profile"),
+            body=i18n.t("delete_profile_body", name=name),
         )
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("delete", "Delete")
+        dialog.add_response("cancel", i18n.t("cancel"))
+        dialog.add_response("delete", i18n.t("delete"))
         dialog.set_response_appearance(
             "delete", Adw.ResponseAppearance.DESTRUCTIVE
         )
@@ -384,15 +402,15 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _delete_profile(self, name: str) -> None:
         self.service.delete_profile(name)
         self.reload_profiles()
-        self.toast(f"Profile “{name}” deleted")
+        self.toast(i18n.t("profile_deleted", name=name))
 
     def rename_profile(self, name: str) -> None:
         """Rename a profile directory."""
         ask_name(
             self,
-            "Rename Profile",
-            f"Rename “{name}” to:",
-            "Rename",
+            i18n.t("rename_profile"),
+            i18n.t("rename_profile_body", name=name),
+            i18n.t("rename"),
             lambda new_name: (
                 bool(new_name)
                 and new_name not in {".", ".."}
@@ -406,7 +424,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _rename_profile(self, old_name: str, new_name: str) -> None:
         self.service.rename_profile(old_name, new_name)
         self.reload_profiles(new_name)
-        self.toast(f"Profile renamed to “{new_name}”")
+        self.toast(i18n.t("profile_renamed", name=new_name))
 
     def open_instance_folder(self) -> None:
         profile = self.profiles.selected()
@@ -431,7 +449,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
         if not profile or not version:
             return
-        self.actions.set_status(f"Installing {version}…")
+        self.actions.set_status(i18n.t("installing", version=version))
         self.set_busy(True, with_progress=True)
         callback = {
             "setStatus": lambda text: GLib.idle_add(
@@ -461,12 +479,12 @@ class LauncherWindow(Adw.ApplicationWindow):
     ) -> None:
         self.set_busy(False)
         if error:
-            self.actions.set_status(f"Error: {error}")
-            self.toast(f"Installation failed: {error}")
+            self.actions.set_status(i18n.t("error", message=error))
+            self.toast(i18n.t("installation_failed", error=error))
             return
         self.preferred_version = self.page.version
-        self.actions.set_status(f"{install_id} installed")
-        self.toast(f"{install_id} installed")
+        self.actions.set_status(f"{install_id} {i18n.t('installed_suffix')}")
+        self.toast(f"{install_id} {i18n.t('installed_suffix')}")
 
     def toggle_mod(self, filename: str) -> None:
         """Toggle a mod file for the current profile."""
@@ -481,11 +499,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         if not profile:
             return
         dialog = Adw.AlertDialog(
-            heading="Delete Mod",
-            body=f"Delete “{filename}” from the mods folder?",
+            heading=i18n.t("delete_mod_heading"),
+            body=i18n.t("delete_mod_body", filename=filename),
         )
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("delete", "Delete")
+        dialog.add_response("cancel", i18n.t("cancel"))
+        dialog.add_response("delete", i18n.t("delete"))
         dialog.set_response_appearance(
             "delete", Adw.ResponseAppearance.DESTRUCTIVE
         )
@@ -501,14 +519,14 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _delete_mod(self, profile: str, filename: str) -> None:
         self.service.delete_mod(profile, filename)
         self.refresh_state()
-        self.toast(f"Mod “{filename}” deleted")
+        self.toast(i18n.t("mod_deleted", filename=filename))
 
     def play_clicked(self) -> None:
         profile, install_id = self.profiles.selected(), self.page.install_id
         if not profile or not install_id:
             return
         user = self.accounts.users.current()
-        self.actions.set_status(f"Running {install_id}…")
+        self.actions.set_status(i18n.t("running", install_id=install_id))
         self.set_busy(True)
         run_async(
             lambda: self.service.launch(profile, install_id, user),
@@ -518,10 +536,10 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _play_done(self, _result, error: Exception | None) -> None:
         self.set_busy(False)
         if error:
-            self.actions.set_status(f"Error: {error}")
-            self.toast(f"Launch failed: {error}")
+            self.actions.set_status(i18n.t("error", message=error))
+            self.toast(i18n.t("launch_failed", error=error))
         else:
-            self.actions.set_status("Minecraft closed")
+            self.actions.set_status(i18n.t("minecraft_closed"))
 
 
 class LauncherApp(Adw.Application):
@@ -534,6 +552,7 @@ class LauncherApp(Adw.Application):
     def on_activate(self, app: Adw.Application) -> None:
         load_css()
         root = MinecraftService.default_root()
+        i18n.init(root)
         LauncherWindow(
             MinecraftService(root),
             UserManager(root / config.cfg.files.users_file),
