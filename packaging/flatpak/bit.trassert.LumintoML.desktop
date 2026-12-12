@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=LumintoML
+Exec=lumintoml
+Icon=bit.trassert.LumintoML
+Type=Application
+Categories=Game;
+Comment=Add your description here
+Terminal=false

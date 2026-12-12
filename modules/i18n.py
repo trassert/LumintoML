@@ -44,7 +44,7 @@ class LocaleManager:
         if path.exists():
             try:
                 self.cfg = ConfigManager(str(path))
-            except OSError, ValueError, yaml.YAMLError:
+            except (OSError, ValueError, yaml.YAMLError):
                 self.cfg = None
 
     def set_locale(self, code: str) -> None:

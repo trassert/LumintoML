@@ -22,7 +22,7 @@ class Settings:
             return {}
         try:
             return yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
-        except OSError, yaml.YAMLError:
+        except (OSError, yaml.YAMLError):
             return {}
 
     def _save(self) -> None:

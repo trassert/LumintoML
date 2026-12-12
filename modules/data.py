@@ -348,7 +348,7 @@ class MinecraftService:
         if path.exists():
             try:
                 return json.loads(path.read_text(encoding="utf-8"))
-            except OSError, json.JSONDecodeError:
+            except (OSError, json.JSONDecodeError):
                 pass
         return {}
 
