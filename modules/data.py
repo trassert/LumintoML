@@ -222,7 +222,7 @@ class MinecraftService:
             if (
                 meta.get("gameVersion") == version
                 or meta.get("inheritsFrom") == version
-            ):
+            ) and loader in v["id"].lower():
                 return (
                     v["id"],
                     meta.get("loader")
