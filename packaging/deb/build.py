@@ -132,7 +132,6 @@ class DebPackageBuilder:
         bin_script = self.build_dir / "usr" / "bin" / self.pkg_name
         script_content = (
             "#!/bin/sh\n"
-            "export PYTHONDONTWRITEBYTECODE=1\n"
             f"cd /usr/share/{self.pkg_name}\n"
             f'export PYTHONPATH="/usr/share/{self.pkg_name}/vendor:${{PYTHONPATH}}"\n'
             'exec python3 main.py "$@"\n'
@@ -208,17 +207,28 @@ class DebPackageBuilder:
         )
         control_path.write_text(content, encoding="utf-8")
 
-    def _create_postrm_script(self) -> None:
-        """Creates DEBIAN/postrm script to clean up python bytecode on removal."""
+    def _create_maintainer_scripts(self) -> None:
+        """Creates DEBIAN postinst and postrm maintainer scripts."""
+        postinst_path = self.build_dir / "DEBIAN" / "postinst"
+        postinst_content = (
+            "#!/bin/sh\n"
+            "set -e\n"
+            'if [ "$1" = "configure" ]; then\n'
+            f"    python3 -m compileall -q /usr/share/{self.pkg_name}\n"
+            "fi\n"
+        )
+        postinst_path.write_text(postinst_content, encoding="utf-8")
+        postinst_path.chmod(0o755)
+
         postrm_path = self.build_dir / "DEBIAN" / "postrm"
-        content = (
+        postrm_content = (
             "#!/bin/sh\n"
             "set -e\n"
             'if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then\n'
             f"    rm -rf /usr/share/{self.pkg_name}\n"
             "fi\n"
         )
-        postrm_path.write_text(content, encoding="utf-8")
+        postrm_path.write_text(postrm_content, encoding="utf-8")
         postrm_path.chmod(0o755)
 
     def build(self) -> Path:
@@ -230,7 +240,7 @@ class DebPackageBuilder:
         self._create_desktop_entry()
         self._copy_icons()
         self._create_control_file()
-        self._create_postrm_script()
+        self._create_maintainer_scripts()
 
         output_deb = self.dist_dir / f"{self.pkg_name}_{self.version}_all.deb"
         subprocess.run(
