@@ -77,3 +77,7 @@ install_cancelled: Install cancelled
 installing_modpack: "Installing {title}…"
 unknown: Unknown
 no_compatible_version: "No compatible version for {project_id}"
+settings: Settings
+general: General
+select_language: Select application language
+search_failed: "Search failed: {error}"

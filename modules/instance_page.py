@@ -37,31 +37,32 @@ class InstancePage(Gtk.Box):
             spacing=config.cfg.layout.content_spacing,
             margin_top=config.cfg.layout.content_margin,
             margin_bottom=config.cfg.layout.content_margin,
-            margin_start=12,
-            margin_end=12,
+            margin_start=config.cfg.layout.content_margin_side,
+            margin_end=config.cfg.layout.content_margin_side,
         )
         self.loader = config.cfg.loaders.vanilla
         self.version: str | None = None
         self.install_id: str | None = None
-        self.installed = False
         self.on_loader_changed = on_loader_changed
         self.on_version_changed = on_version_changed
         self.on_add_mod = on_add_mod
         self.on_delete_mod = on_delete_mod
         self.on_add_resourcepack = on_add_resourcepack
         self.on_delete_resourcepack = on_delete_resourcepack
-        self._current_mods_sig: tuple | None = ()
-        self._current_resourcepacks_sig: tuple | None = ()
+        self._sigs: dict[str, tuple | None] = {
+            "mods": (),
+            "resourcepacks": (),
+        }
 
         self.switcher = Adw.ToggleGroup(
             homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER
         )
         self.switcher.add_css_class("round")
-        for lid, title in config.cfg.loaders.list:
-            t = Adw.Toggle()
-            t.set_name(lid)
-            t.set_label(title)
-            self.switcher.add(t)
+        for loader_id, title in config.cfg.loaders.list:
+            toggle = Adw.Toggle()
+            toggle.set_name(loader_id)
+            toggle.set_label(title)
+            self.switcher.add(toggle)
         self.switcher.set_active_name(config.cfg.loaders.vanilla)
         self.switcher.connect(
             "notify::active-name", lambda *_: self._on_loader_changed()
@@ -126,19 +127,21 @@ class InstancePage(Gtk.Box):
         self.append(group)
 
     def set_loader(self, loader: str) -> None:
+        """Activate a loader without persisting it."""
         self.switcher.set_active_name(loader)
 
     def apply_labels(self) -> None:
+        """Re-apply translated labels after a locale change."""
         self.version_row.set_title(i18n.cfg.minecraft_version)
         self.state_row.set_title(i18n.cfg.status)
         self.mods_row.set_title(i18n.cfg.mods)
         self.add_mod_btn.set_tooltip_text(i18n.cfg.add_mod)
         self.resourcepacks_row.set_title(i18n.cfg.resourcepacks)
         self.add_rp_btn.set_tooltip_text(i18n.cfg.add_resourcepack)
-        self._current_mods_sig = None
-        self._current_resourcepacks_sig = None
+        self._sigs = {"mods": None, "resourcepacks": None}
 
     def _on_loader_changed(self) -> None:
+        """React to a loader selection."""
         self.loader = (
             self.switcher.get_active_name() or config.cfg.loaders.vanilla
         )
@@ -151,21 +154,23 @@ class InstancePage(Gtk.Box):
         preferred: str | None,
         installed_ids: set[str] | None = None,
     ) -> None:
+        """Populate the version selector."""
         if loader != self.loader:
             return
-        model = Gtk.StringList.new(versions)
-        self.version_row.set_model(model)
+        self.version_row.set_model(Gtk.StringList.new(versions))
         self.version_row.set_sensitive(bool(versions))
         if versions:
             if preferred and preferred in versions:
-                idx = versions.index(preferred)
+                index = versions.index(preferred)
             elif installed_ids and (
-                matches := [v for v in versions if v in installed_ids]
+                matches := [
+                    version for version in versions if version in installed_ids
+                ]
             ):
-                idx = versions.index(matches[0])
+                index = versions.index(matches[0])
             else:
-                idx = 0
-            self.version_row.set_selected(idx)
+                index = 0
+            self.version_row.set_selected(index)
 
     def set_state(
         self,
@@ -174,11 +179,8 @@ class InstancePage(Gtk.Box):
         installed: bool,
         loading: bool,
     ) -> None:
-        self.version, self.install_id, self.installed = (
-            version,
-            install_id,
-            installed,
-        )
+        """Update the version status row."""
+        self.version, self.install_id = version, install_id
         if loading:
             text, icon = i18n.cfg.loading_versions, config.cfg.icons.download
         elif not version:
@@ -207,102 +209,95 @@ class InstancePage(Gtk.Box):
     def set_mods(
         self, mods: list[dict], on_toggle: Callable[[str], None]
     ) -> None:
-        show = self.loader != config.cfg.loaders.vanilla
-        self.mods_row.set_visible(show)
-        if not show:
-            return
-
-        sig = tuple((m["filename"], m["enabled"]) for m in mods)
-        if sig == self._current_mods_sig:
-            return
-        self._current_mods_sig = sig
-
-        self.mods_row.set_subtitle(
-            f"{len(mods)} {i18n.cfg.installed_suffix}"
-            if mods
-            else i18n.cfg.no_mods
-        )
-        for row in self._mod_rows:
-            self.mods_row.remove(row)
-        self._mod_rows.clear()
-
-        for mod in mods:
-            title = GLib.markup_escape_text(mod["title"])
-            row = Adw.ActionRow(title=title)
-            image = Gtk.Image.new_from_icon_name(config.cfg.icons.mod)
-            if mod["icon_bytes"]:
-                with contextlib.suppress(GLib.Error):
-                    image.set_from_pixbuf(pixbuf_from_bytes(mod["icon_bytes"]))
-            row.add_prefix(image)
-
-            switch = Gtk.Switch(active=mod["enabled"], valign=Gtk.Align.CENTER)
-            switch.connect(
-                "state-set",
-                lambda _sw, _st, fn=mod["filename"]: (on_toggle(fn), False)[1],
+        """Render the mod list."""
+        self.mods_row.set_visible(self.loader != config.cfg.loaders.vanilla)
+        if self.mods_row.get_visible():
+            self._render(
+                self.mods_row,
+                self._mod_rows,
+                mods,
+                "mods",
+                config.cfg.icons.mod,
+                i18n.cfg.no_mods,
+                i18n.cfg.delete_mod,
+                on_toggle,
+                self.on_delete_mod,
             )
-            delete_btn = Gtk.Button(
-                icon_name=config.cfg.icons.remove,
-                tooltip_text=i18n.cfg.delete_mod,
-                valign=Gtk.Align.CENTER,
-            )
-            delete_btn.add_css_class("flat")
-            delete_btn.connect(
-                "clicked",
-                lambda _b, fn=mod["filename"]: self.on_delete_mod(fn),
-            )
-            suffix = Gtk.Box(spacing=8, halign=Gtk.Align.END)
-            suffix.append(delete_btn)
-            suffix.append(switch)
-            row.add_suffix(suffix)
-            self.mods_row.add_row(row)
-            self._mod_rows.append(row)
 
     def set_resourcepacks(
         self, resourcepacks: list[dict], on_toggle: Callable[[str], None]
     ) -> None:
+        """Render the resource pack list."""
         self.resourcepacks_row.set_visible(True)
-
-        sig = tuple((rp["filename"], rp["enabled"]) for rp in resourcepacks)
-        if sig == self._current_resourcepacks_sig:
-            return
-        self._current_resourcepacks_sig = sig
-
-        self.resourcepacks_row.set_subtitle(
-            f"{len(resourcepacks)} {i18n.cfg.installed_suffix}"
-            if resourcepacks
-            else i18n.cfg.no_resourcepacks
+        self._render(
+            self.resourcepacks_row,
+            self._resourcepack_rows,
+            resourcepacks,
+            "resourcepacks",
+            config.cfg.icons.resourcepack,
+            i18n.cfg.no_resourcepacks,
+            i18n.cfg.delete_resourcepack,
+            on_toggle,
+            self.on_delete_resourcepack,
         )
-        for row in self._resourcepack_rows:
-            self.resourcepacks_row.remove(row)
-        self._resourcepack_rows.clear()
 
-        for rp in resourcepacks:
-            title = GLib.markup_escape_text(rp["title"])
-            row = Adw.ActionRow(title=title)
-            image = Gtk.Image.new_from_icon_name(config.cfg.icons.resourcepack)
-            if rp["icon_bytes"]:
+    def _render(
+        self,
+        expander: Adw.ExpanderRow,
+        rows: list[Adw.ActionRow],
+        items: list[dict],
+        key: str,
+        icon_name: str,
+        empty_text: str,
+        delete_tooltip: str,
+        on_toggle: Callable[[str], None],
+        on_delete: Callable[[str], None],
+    ) -> None:
+        """Render a content list into an expander row."""
+        signature = tuple((item["filename"], item["enabled"]) for item in items)
+        if signature == self._sigs[key]:
+            return
+        self._sigs[key] = signature
+
+        expander.set_subtitle(
+            f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
+        )
+        for row in rows:
+            expander.remove(row)
+        rows.clear()
+
+        for item in items:
+            row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
+            image = Gtk.Image.new_from_icon_name(icon_name)
+            if item["icon_bytes"]:
                 with contextlib.suppress(GLib.Error):
-                    image.set_from_pixbuf(pixbuf_from_bytes(rp["icon_bytes"]))
+                    image.set_from_pixbuf(pixbuf_from_bytes(item["icon_bytes"]))
             row.add_prefix(image)
 
-            switch = Gtk.Switch(active=rp["enabled"], valign=Gtk.Align.CENTER)
+            switch = Gtk.Switch(active=item["enabled"], valign=Gtk.Align.CENTER)
             switch.connect(
                 "state-set",
-                lambda _sw, _st, fn=rp["filename"]: (on_toggle(fn), False)[1],
+                lambda _switch, _state, name=item["filename"]: (
+                    on_toggle(name),
+                    False,
+                )[1],
             )
             delete_btn = Gtk.Button(
                 icon_name=config.cfg.icons.remove,
-                tooltip_text=i18n.cfg.delete_resourcepack,
+                tooltip_text=delete_tooltip,
                 valign=Gtk.Align.CENTER,
             )
             delete_btn.add_css_class("flat")
             delete_btn.connect(
                 "clicked",
-                lambda _b, fn=rp["filename"]: self.on_delete_resourcepack(fn),
+                lambda _button, name=item["filename"]: on_delete(name),
             )
-            suffix = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            suffix = Gtk.Box(
+                spacing=config.cfg.layout.row_spacing,
+                halign=Gtk.Align.END,
+            )
             suffix.append(delete_btn)
             suffix.append(switch)
             row.add_suffix(suffix)
-            self.resourcepacks_row.add_row(row)
-            self._resourcepack_rows.append(row)
+            expander.add_row(row)
+            rows.append(row)

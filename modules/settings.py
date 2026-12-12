@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import yaml
 
+from modules import config
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -29,7 +31,9 @@ class Settings:
         """Persist the store atomically; ignore a read-only filesystem."""
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_name(self.path.name + ".tmp")
+            tmp = self.path.with_name(
+                self.path.name + config.cfg.files.tmp_suffix
+            )
             tmp.write_text(
                 yaml.safe_dump(self.data, allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
@@ -39,7 +43,7 @@ class Settings:
             pass
 
     def get(self, key: str, default: object = None) -> object:
-        """Return a setting section or None."""
+        """Return a stored setting or the default value."""
         return self.data.get(key, default)
 
     def set(self, key: str, value: object) -> None:

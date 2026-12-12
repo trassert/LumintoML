@@ -24,7 +24,10 @@ class ActionBar(Gtk.Box):
     def __init__(
         self, on_folder: Callable, on_install: Callable, on_play: Callable
     ):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        super().__init__(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=config.cfg.layout.row_spacing,
+        )
         self.add_css_class("island")
 
         self.progress = Gtk.ProgressBar(visible=False)
@@ -85,7 +88,6 @@ class ActionBar(Gtk.Box):
         self.install.set_visible(not ready)
 
     def apply_labels(self) -> None:
-        self.status.set_text(i18n.cfg.ready)
         self.folder.set_tooltip_text(i18n.cfg.open_folder)
         self.install.set_label(i18n.cfg.install)
         self.play.set_label(i18n.cfg.play)

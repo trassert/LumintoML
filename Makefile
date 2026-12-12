@@ -1,7 +1,3 @@
-PKGDIR := $(shell pwd)
-VERSION := $(shell python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-APPID := $(shell python3 -c "import yaml;print(yaml.safe_load(open('defaults/config.yml'))['app']['id'])")
-
 dist: deb flatpak
 
 deb:

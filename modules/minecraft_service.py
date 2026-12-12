@@ -1,0 +1,267 @@
+"""Minecraft profiles, versions, installation and launching."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import minecraft_launcher_lib as mcl
+
+from modules import config
+from modules.content import ContentManager
+from modules.modrinth import ModrinthService
+
+
+class ProfileService:
+    """Profile directories and their local metadata."""
+
+    def __init__(self, root: Path):
+        self.root = root
+
+    def all(self) -> list[str]:
+        """Return profile directory names."""
+        if not self.root.exists():
+            return []
+        marker = config.cfg.files.profile_marker
+        return sorted(
+            path.name
+            for path in self.root.iterdir()
+            if path.is_dir() and (path / marker).exists()
+        )
+
+    def directory(self, name: str) -> Path:
+        """Return the directory of a profile."""
+        return self.root / name
+
+    def valid_name(self, name: str, current: str | None = None) -> bool:
+        """Return whether a profile name is safe and unused."""
+        if not name or name in {".", ".."} or any(c in name for c in "/\\"):
+            return False
+        return name == current or name not in self.all()
+
+    def unique_name(self, base: str) -> str:
+        """Return a safe profile name that is not taken yet."""
+        name = base.strip() or config.cfg.offline.default_username
+        candidate = name
+        counter = 2
+        while candidate in self.all():
+            candidate = f"{name} ({counter})"
+            counter += 1
+        return candidate
+
+    def create(self, name: str) -> Path:
+        """Create a profile directory with its marker file."""
+        path = self.directory(name)
+        path.mkdir(parents=True, exist_ok=True)
+        (path / config.cfg.files.profile_marker).touch()
+        return path
+
+    def delete(self, name: str) -> None:
+        """Delete a profile directory and all its contents."""
+        path = self.directory(name)
+        if path.exists():
+            shutil.rmtree(path)
+
+    def rename(self, old_name: str, new_name: str) -> Path:
+        """Rename a profile directory."""
+        old_path = self.directory(old_name)
+        new_path = self.directory(new_name)
+        if old_path.exists():
+            old_path.rename(new_path)
+        return new_path
+
+    def icon(self, name: str) -> Path | None:
+        """Return the profile icon path if it exists."""
+        path = self.directory(name) / config.cfg.files.profile_icon
+        return path if path.exists() else None
+
+    def set_icon(self, name: str, data: bytes) -> None:
+        """Save a profile icon."""
+        self.directory(name).joinpath(
+            config.cfg.files.profile_icon
+        ).write_bytes(data)
+
+    def _loader_path(self, profile: str) -> Path:
+        """Return the loader metadata path of a profile."""
+        return self.directory(profile) / config.cfg.files.loader_meta
+
+    def loader(self, profile: str | None) -> str:
+        """Return the saved loader of a profile."""
+        if not profile:
+            return config.cfg.loaders.vanilla
+        path = self._loader_path(profile)
+        if not path.exists():
+            return config.cfg.loaders.vanilla
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return config.cfg.loaders.vanilla
+        return data.get(
+            config.cfg.minecraft.loader_key, config.cfg.loaders.vanilla
+        )
+
+    def set_loader(self, profile: str | None, loader: str) -> None:
+        """Save the loader of a profile."""
+        if profile:
+            self._loader_path(profile).write_text(
+                json.dumps({config.cfg.minecraft.loader_key: loader}),
+                encoding="utf-8",
+            )
+
+
+class MinecraftService:
+    """Profiles, versions and mod loaders."""
+
+    def __init__(self, root: Path):
+        self.modrinth = ModrinthService()
+        self.profiles = ProfileService(root)
+        self.content = ContentManager(self.profiles, self.modrinth)
+        self._installed_cache: dict = {}
+
+    @classmethod
+    def default_root(cls) -> Path:
+        """Return the default Minecraft launcher directory."""
+        return Path(mcl.utils.get_minecraft_directory())
+
+    def installed(self, profile: str | None) -> set[str]:
+        """Return installed version IDs for a profile with an mtime cache."""
+        if not profile:
+            return set()
+        directory = self.profiles.directory(profile)
+        versions_dir = directory / config.cfg.files.versions_dir
+        if not versions_dir.exists():
+            return set()
+        cache_key = (profile, versions_dir.stat().st_mtime)
+        if self._installed_cache.get("key") == cache_key:
+            return self._installed_cache["data"]
+        result = {
+            version["id"]
+            for version in mcl.utils.get_installed_versions(str(directory))
+        }
+        self._installed_cache = {"key": cache_key, "data": result}
+        return result
+
+    def versions_for(self, loader: str) -> list[str]:
+        """Return release versions available for a loader."""
+        release_type = config.cfg.minecraft.release_type
+        releases = [
+            version["id"]
+            for version in mcl.utils.get_version_list()
+            if version.get("type") == release_type
+        ]
+        if loader == config.cfg.loaders.vanilla:
+            return releases
+        supported = set(
+            mcl.mod_loader.get_mod_loader(loader).get_minecraft_versions(True)
+        )
+        return [version for version in releases if version in supported]
+
+    def _matches_loader(self, loader: str, version_id: str) -> bool:
+        """Return whether a version ID belongs to the given loader."""
+        version_id = version_id.lower()
+        if loader == config.cfg.loaders.forge and (
+            config.cfg.loaders.neoforge in version_id
+        ):
+            return False
+        return f"{loader}-" in version_id
+
+    def resolve(
+        self, profile: str | None, loader: str, version: str
+    ) -> tuple[str, str]:
+        """Resolve install ID and loader version, preferring an installed loader."""
+        if loader == config.cfg.loaders.vanilla:
+            return version, version
+        mod_loader = mcl.mod_loader.get_mod_loader(loader)
+        if profile:
+            directory = self.profiles.directory(profile)
+            for installed in mcl.utils.get_installed_versions(str(directory)):
+                install_id = installed["id"]
+                if install_id == version or not self._matches_loader(
+                    loader, install_id
+                ):
+                    continue
+                meta_path = (
+                    directory
+                    / config.cfg.files.versions_dir
+                    / install_id
+                    / f"{install_id}{config.cfg.minecraft.version_meta_suffix}"
+                )
+                try:
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                game_version = meta.get(config.cfg.minecraft.game_version_key)
+                inherits_from = meta.get(config.cfg.minecraft.inherits_from_key)
+                if version in (game_version, inherits_from):
+                    return (
+                        install_id,
+                        meta.get(config.cfg.minecraft.loader_key)
+                        or mod_loader.get_latest_loader_version(version),
+                    )
+        fallback = mod_loader.get_latest_loader_version(version)
+        return mod_loader.get_installed_version(version, fallback), fallback
+
+    def install(
+        self,
+        profile: str,
+        version: str,
+        loader: str,
+        loader_version: str,
+        callback: dict,
+    ) -> str:
+        """Install Minecraft or a mod loader for a profile."""
+        directory = str(self.profiles.directory(profile))
+        if loader == config.cfg.loaders.vanilla:
+            mcl.install.install_minecraft_version(
+                version, directory, callback=callback
+            )
+            return version
+        return mcl.mod_loader.get_mod_loader(loader).install(
+            version,
+            directory,
+            loader_version=loader_version,
+            callback=callback,
+        )
+
+    def _update_options_resourcepacks(self, profile: str) -> None:
+        """Update options.txt with the currently enabled resource packs."""
+        options_file = (
+            self.profiles.directory(profile) / config.cfg.files.options_file
+        )
+        if not options_file.exists():
+            return
+        packs = [
+            f"{config.cfg.minecraft.options_pack_prefix}{pack['filename']}"
+            for pack in self.content.resourcepacks(profile)
+            if pack["enabled"]
+        ]
+        line = (
+            config.cfg.minecraft.options_resourcepacks
+            + f"[{','.join(map(json.dumps, packs))}]"
+        )
+        lines = options_file.read_text(encoding="utf-8").splitlines()
+        new_lines = [
+            line
+            if existing.startswith(config.cfg.minecraft.options_resourcepacks)
+            else existing
+            for existing in lines
+        ]
+        if line not in new_lines:
+            new_lines.append(line)
+        options_file.write_text("\n".join(new_lines), encoding="utf-8")
+
+    def launch(self, profile: str, install_id: str, user: dict) -> None:
+        """Launch Minecraft."""
+        self._update_options_resourcepacks(profile)
+        options = {
+            "username": user["name"],
+            "uuid": user.get("uuid", config.cfg.offline.uuid),
+            "token": user.get("token", config.cfg.offline.token),
+        }
+        directory = self.profiles.directory(profile)
+        command = mcl.command.get_minecraft_command(
+            install_id, str(directory), options
+        )
+        subprocess.run(command, check=False, cwd=directory)

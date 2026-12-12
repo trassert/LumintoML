@@ -1,4 +1,4 @@
-"""Shared helpers: layout wrapping, async work, file manager, name prompts."""
+"""Shared helpers: async work, file manager, dialogs and images."""
 
 from __future__ import annotations
 
@@ -12,12 +12,6 @@ from modules import config, i18n
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
-
-
-def wrap(widget: Gtk.Widget) -> Gtk.Box:
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    box.append(widget)
-    return box
 
 
 def pixbuf_from_bytes(data: bytes) -> GdkPixbuf.Pixbuf:
@@ -49,6 +43,26 @@ def open_folder(window: Gtk.Window, path: Path) -> None:
     Gtk.FileLauncher.new(Gio.File.new_for_path(str(path))).launch(
         window, None, None
     )
+
+
+def confirm_destructive(
+    parent: Gtk.Widget,
+    heading: str,
+    body: str,
+    action: str,
+    on_accept: Callable[[], None],
+) -> None:
+    """Show a destructive confirmation dialog."""
+    dialog = Adw.AlertDialog(heading=heading, body=body)
+    dialog.add_response("cancel", i18n.cfg.cancel)
+    dialog.add_response("delete", action)
+    dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+    dialog.set_close_response("cancel")
+    dialog.connect(
+        "response",
+        lambda _dialog, response: on_accept() if response == "delete" else None,
+    )
+    dialog.present(parent)
 
 
 def ask_name(

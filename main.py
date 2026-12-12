@@ -8,5 +8,5 @@ from modules.desktop import DesktopEntry
 from modules.window import LauncherApp
 
 if __name__ == "__main__":
-    DesktopEntry(Path.cwd(), Path(sys.executable)).install()
+    DesktopEntry(config.ROOT, Path(sys.executable)).install()
     LauncherApp(application_id=config.cfg.app.id).run()

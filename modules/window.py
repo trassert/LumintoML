@@ -7,74 +7,31 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import (  # noqa: E402
-    Adw,
-    Gdk,
-    Gio,
-    GLib,
-    Gtk,
-)
+from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.account_button import AccountButton  # noqa: E402
 from modules.action_bar import ActionBar  # noqa: E402
-from modules.data import MinecraftService, UserManager  # noqa: E402
+from modules.content_actions import ContentActions  # noqa: E402
+from modules.instance_actions import InstanceActions  # noqa: E402
 from modules.instance_page import InstancePage  # noqa: E402
-from modules.language_menu import LanguageMenu  # noqa: E402
-from modules.modpack_dialog import ModpackDialog  # noqa: E402
-from modules.modrinth_dialog import ModrinthDialog, ResourcePackDialog  # noqa: E402
+from modules.minecraft_service import MinecraftService  # noqa: E402
+from modules.modrinth_dialog import (  # noqa: E402
+    ModrinthDialog,
+    ResourcePackDialog,
+)
+from modules.profile_actions import ProfileActions  # noqa: E402
 from modules.settings import Settings  # noqa: E402
+from modules.settings_dialog import SettingsDialog  # noqa: E402
 from modules.sidebar import ProfileSidebar  # noqa: E402
-from modules.utils import ask_name, open_folder, run_async, wrap  # noqa: E402
-
-CSS = """
-.island {
-    background: @card_bg_color;
-    color: @card_fg_color;
-    border-radius: 22px;
-    padding: 10px 12px;
-    box-shadow: 0 4px 16px alpha(black, 0.22), 0 0 0 1px alpha(@card_fg_color, 0.08);
-}
-
-.search-scroll,
-.content-scroll {
-    color: @card_fg_color;
-    border-bottom-left-radius: 12px;
-    border-bottom-right-radius: 12px;
-}
-
-.content-scroll {
-    border-bottom-left-radius: 22px;
-    border-bottom-right-radius: 22px;
-}
-
-navigation-sidebar {
-    border-radius: 0;
-}
-
-menu-button.flat:checked,
-menu-button.flat:hover {
-    border-radius: 4px;
-    background: alpha(@card_fg_color, 0.1);
-}
-
-listview row menuitem,
-.navigation-sidebar row GtkMenuButton {
-    min-height: 0;
-    min-width: 0;
-    padding: 4px;
-}
-
-.navigation-sidebar row {
-    padding-left: 2px;
-    padding-right: 2px;
-}
-"""
+from modules.users import UserManager  # noqa: E402
+from modules.utils import open_folder, run_async  # noqa: E402
 
 
 def load_css() -> None:
+    """Load the application stylesheet."""
     provider = Gtk.CssProvider()
-    provider.load_from_string(CSS)
+    provider.load_from_path(str(config.ROOT / config.cfg.files.style))
     Gtk.StyleContext.add_provider_for_display(
         Gdk.Display.get_default(),
         provider,
@@ -89,50 +46,56 @@ class LauncherWindow(Adw.ApplicationWindow):
         self,
         service: MinecraftService,
         users: UserManager,
-        settings: Settings,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self.service = service
-        self.settings = settings
         self.busy = False
-        self.progress_max = 1
         self.installed_ids: set[str] = set()
         self.preferred_version: str | None = None
+        self.loader_version: str | None = None
         self._sidebar_pinned = True
+        self.settings_dialog: SettingsDialog | None = None
+        self.profile_actions = ProfileActions(self, self.service)
 
         self.profiles = ProfileSidebar(
-            self.service,
+            self.service.profiles,
             self.on_profile_changed,
             self.new_profile,
             self.delete_profile,
             self.rename_profile,
         )
+        self.content_actions = ContentActions(
+            self,
+            self.service,
+            self.profiles.selected,
+            self.refresh_state,
+            self.toast,
+        )
 
         self.set_default_size(*config.cfg.window.size)
         self.set_title(config.cfg.app.name)
-
         self.connect("close-request", lambda *_: self.get_application().quit())
 
         self.page = InstancePage(
             self.on_version_changed,
             self.on_loader_changed_ui,
             self.open_modrinth_dialog,
-            self.delete_mod,
+            self.content_actions.delete_mod,
             self.open_resourcepack_dialog,
-            self.delete_resourcepack,
+            self.content_actions.delete_resourcepack,
         )
         self.actions = ActionBar(
             self.open_instance_folder, self.install_clicked, self.play_clicked
         )
-        self.accounts = AccountButton(users)
-        self.settings_button = Gtk.MenuButton(
-            icon_name="emblem-system-symbolic", tooltip_text="Settings"
+        self.instance = InstanceActions(
+            self.service,
+            self.actions,
+            self.set_busy,
+            self.toast,
+            self._installed,
         )
-        self.settings_button.add_css_class("flat")
-        self.settings_menu = Gio.Menu()
-        self.settings_menu.append("Language", "app.language")
-        self.settings_button.set_menu_model(self.settings_menu)
+        self.accounts = AccountButton(users)
 
         self.title_widget = Adw.WindowTitle(
             title=config.cfg.app.name, subtitle=""
@@ -143,23 +106,15 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
-        self.language = LanguageMenu(on_change=self.refresh_strings)
-        self.settings_button = Gtk.MenuButton(
-            icon_name="emblem-system-symbolic", tooltip_text="Settings"
+        self.settings_button = Gtk.Button(
+            icon_name=config.cfg.icons.settings,
+            tooltip_text=i18n.cfg.settings,
         )
         self.settings_button.add_css_class("flat")
-        self.settings_menu = Gio.Menu()
-        self.settings_menu.append("Language", "app.language")
-        self.settings_button.set_menu_model(self.settings_menu)
-
-        self.add_action(Gio.SimpleAction.new("language", None))
-        self.lookup_action("language").connect(
-            "activate", self._open_language_dialog
-        )
+        self.settings_button.connect("clicked", self.open_settings)
 
         header = Adw.HeaderBar(title_widget=self.title_widget)
         header.pack_start(self.sidebar_toggle)
-        header.pack_end(self.language)
         header.pack_end(self.settings_button)
         header.pack_end(self.accounts)
 
@@ -193,10 +148,10 @@ class LauncherWindow(Adw.ApplicationWindow):
         island = Adw.Clamp(
             maximum_size=config.cfg.window.island_max_width,
             child=self.actions,
-            margin_start=12,
-            margin_end=12,
-            margin_top=6,
-            margin_bottom=12,
+            margin_start=config.cfg.window.margin,
+            margin_end=config.cfg.window.margin,
+            margin_top=config.cfg.window.margin_top,
+            margin_bottom=config.cfg.window.margin_bottom,
         )
         content = Adw.ToolbarView()
         content.add_top_bar(header)
@@ -205,7 +160,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         content.set_bottom_bar_style(Adw.ToolbarStyle.FLAT)
 
         self.split = Adw.OverlaySplitView(
-            sidebar=wrap(self.profiles),
+            sidebar=self.profiles,
             content=content,
             min_sidebar_width=config.cfg.window.sidebar_min_width,
             max_sidebar_width=config.cfg.window.sidebar_max_width,
@@ -232,11 +187,13 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.load_versions()
 
     def toast(self, text: str) -> None:
+        """Show a transient notification."""
         self.toasts.add_toast(
             Adw.Toast(title=text, timeout=config.cfg.layout.toast_timeout)
         )
 
     def _sync_toggle_icon(self, *_args) -> None:
+        """Keep the sidebar toggle icon in sync with visibility."""
         shown = self.split.get_show_sidebar()
         self.sidebar_toggle.set_icon_name(
             config.cfg.icons.sidebar_hide
@@ -244,40 +201,20 @@ class LauncherWindow(Adw.ApplicationWindow):
             else config.cfg.icons.sidebar_show
         )
 
-    def _open_language_dialog(self, *_) -> None:
-        dialog = Adw.Window(title="Language")
-        list_box = Gtk.ListBox()
-        list_box.add_css_class("boxed-list")
+    def open_settings(self, *_args) -> None:
+        """Open the settings window."""
+        if self.settings_dialog is None:
+            self.settings_dialog = SettingsDialog(self, self.refresh_strings)
+            self.settings_dialog.connect("close-request", self._settings_closed)
+        self.settings_dialog.present()
 
-        for code, title in config.cfg.i18n.locales:
-            row = Adw.ActionRow(title=title)
-            if code == self.settings.get(
-                "locale", config.cfg.i18n.default_locale
-            ):
-                check = Gtk.Image.new_from_icon_name("object-select-symbolic")
-                row.add_suffix(check)
-            row.connect("activated", self._change_language, code, dialog)
-            list_box.append(row)
-
-        dialog.set_content(list_box)
-        dialog.set_modal(True)
-        dialog.set_transient_for(self)
-        dialog.present()
-
-    def _change_language(self, row, code, dialog) -> None:
-        i18n.get().set_locale(code)
-        dialog.destroy()
-        self.refresh_strings()
-
-    def _on_settings_toggled(self, *_args) -> None:
-        shown = self.split.get_show_sidebar()
-        self.sidebar_toggle.set_icon_name(
-            config.cfg.icons.sidebar_hide
-            if shown
-            else config.cfg.icons.sidebar_show
-        )
+    def _settings_closed(self, *_args) -> bool:
+        """Forget the closed settings window."""
+        self.settings_dialog = None
+        return False
 
     def toggle_sidebar(self, _button) -> None:
+        """Show or hide the sidebar."""
         shown = not self.split.get_show_sidebar()
         self.split.set_show_sidebar(shown)
         if not self.split.get_collapsed():
@@ -289,37 +226,43 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.empty.set_title(i18n.cfg.no_profile_selected)
         self.empty.set_description(i18n.cfg.new_profile_desc)
         self.empty_button.set_label(i18n.cfg.new_profile)
+        if self.settings_dialog:
+            self.settings_dialog.apply_labels()
+        if not self.busy:
+            self.actions.set_status(i18n.cfg.ready)
         self.page.apply_labels()
         self.actions.apply_labels()
         self.profiles.apply_labels()
         self.accounts.apply_labels()
-        self.language.refresh()
         self.refresh_state()
 
     def reload_profiles(self, select: str | None = None) -> None:
-        self.profiles.reload(self.service.profiles(), select)
+        """Reload the sidebar and refresh the current instance."""
+        self.profiles.reload(self.service.profiles.all(), select)
         self.refresh_state()
 
     def on_profile_changed(self) -> None:
         """Restore the saved loader of the selected profile."""
         profile = self.profiles.selected()
-        loader = self.service.get_profile_loader(profile)
+        loader = self.service.profiles.loader(profile)
         if profile and loader != self.page.loader:
             self.page.set_loader(loader)
         else:
             self.refresh_state()
 
     def on_version_changed(self) -> None:
+        """Refresh the instance after a version selection."""
         self.refresh_state()
 
     def on_loader_changed_ui(self) -> None:
+        """Persist the loader and reload available versions."""
         profile = self.profiles.selected()
-        loader = self.page.loader
         if profile:
-            self.service.set_profile_loader(profile, loader)
+            self.service.profiles.set_loader(profile, self.page.loader)
         self.load_versions()
 
     def load_versions(self) -> None:
+        """Load available versions for the active loader."""
         loader = self.page.loader
         self.page.set_state(None, None, False, loading=True)
         self.refresh_state()
@@ -333,6 +276,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _versions_loaded(
         self, loader: str, versions: list[str] | None, error: Exception | None
     ) -> None:
+        """Apply loaded versions to the instance page."""
         if error:
             self.page.set_state(None, None, False, loading=False)
             self.toast(i18n.t("could_not_load_versions", error=error))
@@ -343,6 +287,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.refresh_state()
 
     def refresh_state(self) -> None:
+        """Refresh instance status, content and action availability."""
         profile = self.profiles.selected()
         self.installed_ids = (
             self.service.installed(profile) if profile else set()
@@ -356,9 +301,10 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
 
         install_id = None
+        self.loader_version = None
         if version:
             try:
-                install_id, _ = self.service.resolve(
+                install_id, self.loader_version = self.service.resolve(
                     profile, self.page.loader, version
                 )
             except Exception:
@@ -375,10 +321,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             ready,
             loading=not self.page.version_row.get_sensitive(),
         )
-        self.page.set_mods(self.service.mods_for(profile), self.toggle_mod)
+        self.page.set_mods(
+            self.service.content.mods(profile),
+            self.content_actions.toggle_mod,
+        )
         self.page.set_resourcepacks(
-            self.service.resourcepacks_for(profile),
-            self.toggle_resourcepack,
+            self.service.content.resourcepacks(profile),
+            self.content_actions.toggle_resourcepack,
         )
         self.actions.folder.set_sensitive(bool(profile))
         self.actions.set_ready(ready)
@@ -390,116 +339,57 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.page.version_row.set_sensitive(bool(version) and not self.busy)
 
     def set_busy(self, busy: bool, with_progress: bool = False) -> None:
+        """Toggle the busy state of the window."""
         self.busy = busy
         self.actions.set_busy(busy, with_progress)
         self.refresh_state()
 
     def new_profile(self) -> None:
-        """Show dialog to choose between empty profile or modpack."""
-        dialog = Adw.AlertDialog(
-            heading=i18n.cfg.new_profile,
-            body=i18n.cfg.new_profile_choose,
-        )
-        dialog.add_response("cancel", i18n.cfg.cancel)
-        dialog.add_response("empty", i18n.cfg.empty_profile)
-        dialog.add_response("modpack", i18n.cfg.from_modpack)
-        dialog.set_response_appearance(
-            "modpack", Adw.ResponseAppearance.SUGGESTED
-        )
-        dialog.set_default_response("modpack")
-        dialog.set_close_response("cancel")
-
-        def on_response(_dialog, response: str) -> None:
-            if response == "empty":
-                self._new_empty_profile()
-            elif response == "modpack":
-                self._new_from_modpack()
-
-        dialog.connect("response", on_response)
-        dialog.present(self)
-
-    def _new_empty_profile(self) -> None:
-        ask_name(
-            self,
-            i18n.cfg.new_profile,
-            i18n.cfg.new_profile_name_body,
-            i18n.cfg.create,
-            lambda name: (
-                bool(name)
-                and name not in {".", ".."}
-                and not any(c in name for c in "/\\")
-                and name not in self.service.profiles()
-            ),
-            self._create_profile,
+        """Show the profile creation dialog."""
+        self.profile_actions.choose(
+            self._profile_created, self._on_modpack_created
         )
 
-    def _new_from_modpack(self) -> None:
-        ModpackDialog(self, self.service, self._on_modpack_created).present()
+    def _profile_created(self, name: str) -> None:
+        """Select and announce a new empty profile."""
+        self.reload_profiles(name)
+        self.toast(i18n.t("profile_created", name=name))
 
     def _on_modpack_created(
         self, profile_name: str, minecraft_version: str | None
     ) -> None:
+        """Select and announce a profile created from a modpack."""
         if minecraft_version:
             self.preferred_version = minecraft_version
         self.reload_profiles(profile_name)
         self.toast(i18n.t("profile_created_modpack", name=profile_name))
 
-    def _create_profile(self, name: str) -> None:
-        self.service.create_profile(name)
-        self.reload_profiles(name)
-        self.toast(i18n.t("profile_created", name=name))
-
     def delete_profile(self, name: str) -> None:
         """Confirm and delete a profile."""
-        dialog = Adw.AlertDialog(
-            heading=i18n.cfg.delete_profile,
-            body=i18n.t("delete_profile_body", name=name),
-        )
-        dialog.add_response("cancel", i18n.cfg.cancel)
-        dialog.add_response("delete", i18n.cfg.delete)
-        dialog.set_response_appearance(
-            "delete", Adw.ResponseAppearance.DESTRUCTIVE
-        )
-        dialog.set_close_response("cancel")
-        dialog.connect(
-            "response",
-            lambda _d, r: self._delete_profile(name) if r == "delete" else None,
-        )
-        dialog.present(self)
+        self.profile_actions.delete(name, self._profile_deleted)
 
-    def _delete_profile(self, name: str) -> None:
-        self.service.delete_profile(name)
+    def _profile_deleted(self, name: str) -> None:
+        """Reload after a profile was deleted."""
         self.reload_profiles()
         self.toast(i18n.t("profile_deleted", name=name))
 
     def rename_profile(self, name: str) -> None:
-        """Rename a profile directory."""
-        ask_name(
-            self,
-            i18n.cfg.rename_profile,
-            i18n.t("rename_profile_body", name=name),
-            i18n.cfg.rename,
-            lambda new_name: (
-                bool(new_name)
-                and new_name not in {".", ".."}
-                and not any(c in new_name for c in "/\\")
-                and new_name not in self.service.profiles()
-            ),
-            lambda new_name: self._rename_profile(name, new_name),
-            initial_value=name,
-        )
+        """Prompt for a new profile name."""
+        self.profile_actions.rename(name, self._profile_renamed)
 
-    def _rename_profile(self, old_name: str, new_name: str) -> None:
-        self.service.rename_profile(old_name, new_name)
-        self.reload_profiles(new_name)
-        self.toast(i18n.t("profile_renamed", name=new_name))
+    def _profile_renamed(self, name: str) -> None:
+        """Reload after a profile was renamed."""
+        self.reload_profiles(name)
+        self.toast(i18n.t("profile_renamed", name=name))
 
     def open_instance_folder(self) -> None:
+        """Open the selected profile directory."""
         profile = self.profiles.selected()
         if profile:
-            open_folder(self, self.service.directory_for(profile))
+            open_folder(self, self.service.profiles.directory(profile))
 
     def open_modrinth_dialog(self) -> None:
+        """Open the mod browser for the selected instance."""
         profile = self.profiles.selected()
         version = self.page.version
         loader = self.page.loader
@@ -510,6 +400,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         ).present()
 
     def open_resourcepack_dialog(self) -> None:
+        """Open the resource pack browser."""
         profile = self.profiles.selected()
         if not profile:
             return
@@ -518,141 +409,26 @@ class LauncherWindow(Adw.ApplicationWindow):
         ).present()
 
     def install_clicked(self) -> None:
-        profile, version, loader = (
-            self.profiles.selected(),
-            self.page.version,
-            self.page.loader,
-        )
-        if not profile or not version:
-            return
-        self.actions.set_status(i18n.t("installing", version=version))
-        self.set_busy(True, with_progress=True)
-        callback = {
-            "setStatus": lambda text: GLib.idle_add(
-                self.actions.set_status, text
-            ),
-            "setProgress": lambda value: GLib.idle_add(
-                self.actions.set_progress, value, self.progress_max
-            ),
-            "setMax": self._set_progress_max,
-        }
-        run_async(
-            lambda: self.service.install(
-                profile,
-                version,
-                loader,
-                self.service.resolve(profile, loader, version)[1],
-                callback,
-            ),
-            self._install_done,
-        )
+        """Install the selected version."""
+        profile = self.profiles.selected()
+        version = self.page.version
+        if profile and version and self.loader_version:
+            self.instance.install(
+                profile, version, self.page.loader, self.loader_version
+            )
 
-    def _set_progress_max(self, maximum: int) -> None:
-        GLib.idle_add(setattr, self, "progress_max", max(maximum, 1))
-
-    def _install_done(
-        self, install_id: str | None, error: Exception | None
-    ) -> None:
-        self.set_busy(False)
-        if error:
-            self.actions.set_status(i18n.t("error", message=error))
-            self.toast(i18n.t("installation_failed", error=error))
-            return
+    def _installed(self, _install_id: str) -> None:
+        """Remember the installed version after a successful install."""
         self.preferred_version = self.page.version
-        self.actions.set_status(f"{install_id} {i18n.cfg.installed_suffix}")
-        self.toast(f"{install_id} {i18n.cfg.installed_suffix}")
-
-    def toggle_mod(self, filename: str) -> None:
-        """Toggle a mod file for the current profile."""
-        profile = self.profiles.selected()
-        if profile:
-            self.service.toggle_mod(profile, filename)
-            self.refresh_state()
-
-    def delete_mod(self, filename: str) -> None:
-        """Confirm and delete a single mod file."""
-        profile = self.profiles.selected()
-        if not profile:
-            return
-        dialog = Adw.AlertDialog(
-            heading=i18n.cfg.delete_mod_heading,
-            body=i18n.t("delete_mod_body", filename=filename),
-        )
-        dialog.add_response("cancel", i18n.cfg.cancel)
-        dialog.add_response("delete", i18n.cfg.delete)
-        dialog.set_response_appearance(
-            "delete", Adw.ResponseAppearance.DESTRUCTIVE
-        )
-        dialog.set_close_response("cancel")
-        dialog.connect(
-            "response",
-            lambda _d, r: (
-                self._delete_mod(profile, filename) if r == "delete" else None
-            ),
-        )
-        dialog.present(self)
-
-    def _delete_mod(self, profile: str, filename: str) -> None:
-        self.service.delete_mod(profile, filename)
-        self.refresh_state()
-        self.toast(i18n.t("mod_deleted", filename=filename))
-
-    def toggle_resourcepack(self, filename: str) -> None:
-        """Toggle a resource pack file for the current profile."""
-        profile = self.profiles.selected()
-        if profile:
-            self.service.toggle_resourcepack(profile, filename)
-            self.refresh_state()
-
-    def delete_resourcepack(self, filename: str) -> None:
-        """Confirm and delete a single resource pack file."""
-        profile = self.profiles.selected()
-        if not profile:
-            return
-        dialog = Adw.AlertDialog(
-            heading=i18n.cfg.delete_resourcepack_heading,
-            body=i18n.t("delete_resourcepack_body", filename=filename),
-        )
-        dialog.add_response("cancel", i18n.cfg.cancel)
-        dialog.add_response("delete", i18n.cfg.delete)
-        dialog.set_response_appearance(
-            "delete", Adw.ResponseAppearance.DESTRUCTIVE
-        )
-        dialog.set_close_response("cancel")
-        dialog.connect(
-            "response",
-            lambda _d, r: (
-                self._delete_resourcepack(profile, filename)
-                if r == "delete"
-                else None
-            ),
-        )
-        dialog.present(self)
-
-    def _delete_resourcepack(self, profile: str, filename: str) -> None:
-        self.service.delete_resourcepack(profile, filename)
-        self.refresh_state()
-        self.toast(i18n.t("resourcepack_deleted", filename=filename))
 
     def play_clicked(self) -> None:
-        profile, install_id = self.profiles.selected(), self.page.install_id
-        if not profile or not install_id:
-            return
-        user = self.accounts.users.current()
-        self.actions.set_status(i18n.t("running", install_id=install_id))
-        self.set_busy(True)
-        run_async(
-            lambda: self.service.launch(profile, install_id, user),
-            self._play_done,
-        )
-
-    def _play_done(self, _result, error: Exception | None) -> None:
-        self.set_busy(False)
-        if error:
-            self.actions.set_status(i18n.t("error", message=error))
-            self.toast(i18n.t("launch_failed", error=error))
-        else:
-            self.actions.set_status(i18n.cfg.minecraft_closed)
+        """Launch the selected instance."""
+        profile = self.profiles.selected()
+        install_id = self.page.install_id
+        if profile and install_id:
+            self.instance.play(
+                profile, install_id, self.accounts.users.current()
+            )
 
 
 class LauncherApp(Adw.Application):
@@ -663,6 +439,7 @@ class LauncherApp(Adw.Application):
         self.connect("activate", self.on_activate)
 
     def on_activate(self, app: Adw.Application) -> None:
+        """Create the main window."""
         load_css()
         root = MinecraftService.default_root()
         settings = Settings(root / config.cfg.files.state_file)
@@ -670,6 +447,5 @@ class LauncherApp(Adw.Application):
         LauncherWindow(
             MinecraftService(root),
             UserManager(settings),
-            settings,
             application=app,
         ).present()

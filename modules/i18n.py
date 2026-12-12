@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
@@ -11,6 +10,8 @@ from sycm import ConfigManager
 from modules import config
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from modules.settings import Settings
 
 _manager: LocaleManager | None = None
@@ -29,21 +30,28 @@ class LocaleManager:
     def __init__(self, settings: Settings, locales_dir: Path):
         self.settings = settings
         self.locales_dir = locales_dir
-        self.locale = settings.get("locale") or config.cfg.i18n.default_locale
+        self.locale = (
+            settings.get(config.cfg.settings.locale_key)
+            or config.cfg.i18n.default_locale
+        )
         self.cfg: ConfigManager | None = None
         self._load_translations()
+
+    def _path_for(self, code: str) -> Path:
+        """Return the translation file path for a locale code."""
+        return self.locales_dir / config.cfg.i18n.locale_file.format(code=code)
 
     def _load_translations(self) -> None:
         """Load the active locale file through sycm."""
         code = self.locale
-        path = self.locales_dir / f"{code}.yml"
+        path = self._path_for(code)
         if not path.exists():
             code = config.cfg.i18n.default_locale
-            path = self.locales_dir / f"{code}.yml"
+            path = self._path_for(code)
         self.locale = code
         if path.exists():
             try:
-                self.cfg = ConfigManager(str(path))
+                self.cfg = ConfigManager(path)
             except (OSError, ValueError, yaml.YAMLError):
                 self.cfg = None
 
@@ -51,14 +59,16 @@ class LocaleManager:
         """Switch locale, persist and reload its translations."""
         if code != self.locale:
             self.locale = code
-            self.settings.set("locale", code)
+            self.settings.set(config.cfg.settings.locale_key, code)
             self._load_translations()
 
 
 def init(settings: Settings) -> None:
     """Create the shared locale manager."""
     global _manager
-    _manager = LocaleManager(settings, Path(config.cfg.i18n.locales_dir))
+    _manager = LocaleManager(
+        settings, config.ROOT / config.cfg.i18n.locales_dir
+    )
 
 
 def get() -> LocaleManager | None:

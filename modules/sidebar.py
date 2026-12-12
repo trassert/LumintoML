@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from modules.data import MinecraftService
+    from modules.minecraft_service import ProfileService
 
 
 class ProfileSidebar(Gtk.Box):
@@ -25,7 +25,7 @@ class ProfileSidebar(Gtk.Box):
 
     def __init__(
         self,
-        service: MinecraftService,
+        service: ProfileService,
         on_selected: Callable,
         on_new: Callable,
         on_delete: Callable[[str], None],
@@ -42,7 +42,9 @@ class ProfileSidebar(Gtk.Box):
         )
         self.list.add_css_class("navigation-sidebar")
         self.placeholder = Gtk.Label(
-            label=i18n.cfg.no_profiles, margin_top=24, margin_bottom=24
+            label=i18n.cfg.no_profiles,
+            margin_top=config.cfg.layout.content_margin,
+            margin_bottom=config.cfg.layout.content_margin,
         )
         self.placeholder.add_css_class("dim-label")
         self.list.set_placeholder(self.placeholder)
@@ -73,13 +75,13 @@ class ProfileSidebar(Gtk.Box):
         for name in names:
             row = Adw.ActionRow(title=name)
             row.add_css_class("ellipsis")
-            icon_path = self.service.get_profile_icon(name)
+            icon_path = self.service.icon(name)
             img = (
                 self._create_icon_image(icon_path)
                 if icon_path
                 else Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
             )
-            img.set_margin_end(6)
+            img.set_margin_end(config.cfg.layout.icon_spacing)
             row.add_prefix(img)
             row.add_suffix(self._actions_menu(name))
             self.list.append(row)
@@ -98,7 +100,10 @@ class ProfileSidebar(Gtk.Box):
         return img
 
     def _actions_menu(self, name: str) -> Gtk.Widget:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=config.cfg.layout.list_spacing,
+        )
         popover = Gtk.Popover(child=box)
         for label, cb in (
             (i18n.cfg.rename, self.on_rename),

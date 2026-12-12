@@ -3,7 +3,7 @@ description: Core project rules for all AI assistants
 ---
 
 ### Critical rules in project:
-- **Never use hard-coded values.** Always use `config.py/config`
+- **Never use hard-coded values.** Always use `config.py` or `i18n.py`
 - **Never use os.path.** Use pathlib instead.
 - **Never insert comments into the code.** Use docstrings instead.
 - **The code must be fully modular**, which means using an object-oriented design. Use `./modules` for it.
@@ -25,7 +25,17 @@ description: Core project rules for all AI assistants
 - chore: routine
 - fix: error fix
 - doc: documentation
-also perf, refactor, test, build, ci, style; each change is a single line, without a detailed description
+also perf, refactor, test, build, ci, style.
+
+A commit message is a list of changes, one change per line, each line starting with a type. No paragraphs, no bullet points, no detailed description, for example:
+
+```
+fix: some fix
+fix: another fix
+feat: added some feature
+doc: added doc about feature
+chore: fix readme
+```
 
 ### Сonfig use example:
 Incorrect:

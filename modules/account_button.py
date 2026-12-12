@@ -16,7 +16,7 @@ from modules import config, i18n  # noqa: E402
 from modules.utils import ask_name  # noqa: E402
 
 if TYPE_CHECKING:
-    from modules.data import UserManager
+    from modules.users import UserManager
 
 
 class AccountButton(Gtk.MenuButton):
@@ -35,7 +35,10 @@ class AccountButton(Gtk.MenuButton):
             ellipsize=Pango.EllipsizeMode.END,
         )
 
-        child = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        child = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=config.cfg.layout.row_spacing,
+        )
         child.append(self.avatar)
         child.append(self.nick)
         self.set_child(child)
@@ -57,10 +60,10 @@ class AccountButton(Gtk.MenuButton):
     def _build_list(self) -> Gtk.Widget:
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=6,
-            margin_top=6,
-            margin_start=6,
-            margin_end=6,
+            spacing=config.cfg.layout.popover_spacing,
+            margin_top=config.cfg.layout.popover_margin,
+            margin_start=config.cfg.layout.popover_margin,
+            margin_end=config.cfg.layout.popover_margin,
         )
         box.set_size_request(config.cfg.layout.popover_width, -1)
 

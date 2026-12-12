@@ -1,4 +1,4 @@
-"""Modrinth search dialogs base and mod browser."""
+"""Modrinth search dialogs base, mod browser and resource pack browser."""
 
 from __future__ import annotations
 
@@ -17,11 +17,14 @@ from modules.utils import pixbuf_from_bytes, run_async  # noqa: E402
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from modules.data import MinecraftService
+    from modules.minecraft_service import MinecraftService
 
 
 class _ModrinthSearchBase(Adw.Window):
     """Base class for Modrinth search dialogs with pagination and debounce."""
+
+    icon_name = config.cfg.icons.mod
+    install_tooltip = ""
 
     def __init__(
         self, parent: Gtk.Widget, title: str, service: MinecraftService
@@ -30,8 +33,8 @@ class _ModrinthSearchBase(Adw.Window):
             transient_for=parent,
             title=title,
             modal=True,
-            default_width=520,
-            default_height=640,
+            default_width=config.cfg.layout.search_width,
+            default_height=config.cfg.layout.search_height,
         )
         self.service = service
         self.modrinth = service.modrinth
@@ -45,6 +48,9 @@ class _ModrinthSearchBase(Adw.Window):
             placeholder_text=i18n.t("search", title=title)
         )
         self.search_entry.connect("search-changed", self._on_search)
+
+        self.status_label = Gtk.Label(xalign=0, wrap=True, visible=False)
+        self.status_label.add_css_class("dim-label")
 
         self.list_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.list_box.add_css_class("boxed-list")
@@ -65,21 +71,21 @@ class _ModrinthSearchBase(Adw.Window):
         paginator = Gtk.Box(
             spacing=config.cfg.layout.paginator_spacing,
             halign=Gtk.Align.CENTER,
-            margin_top=6,
+            margin_top=config.cfg.layout.popover_margin,
         )
         paginator.append(self.prev_btn)
         paginator.append(self.next_btn)
 
         self.box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=12,
-            margin_top=12,
-            margin_bottom=12,
-            margin_start=12,
-            margin_end=12,
+            spacing=config.cfg.layout.group_spacing,
+            margin_top=config.cfg.layout.group_spacing,
+            margin_bottom=config.cfg.layout.group_spacing,
+            margin_start=config.cfg.layout.group_spacing,
+            margin_end=config.cfg.layout.group_spacing,
         )
         self.box.append(self.search_entry)
-
+        self.box.append(self.status_label)
         self.box.append(self.scroll)
         self.box.append(paginator)
 
@@ -91,54 +97,123 @@ class _ModrinthSearchBase(Adw.Window):
         self.set_content(content)
 
     def _on_search(self, entry: Gtk.SearchEntry) -> None:
+        """Debounce search entry changes."""
         self.query = entry.get_text()
         self.offset = 0
         if self._search_timer_id is not None:
             GLib.source_remove(self._search_timer_id)
-        self._search_timer_id = GLib.timeout_add(300, self._trigger_search)
+        self._search_timer_id = GLib.timeout_add(
+            config.cfg.layout.search_debounce, self._trigger_search
+        )
 
     def _trigger_search(self) -> bool:
+        """Run a debounced search once."""
         self._search_timer_id = None
         self._do_search()
         return False
 
     def _change_page(self, delta: int) -> None:
+        """Move the result offset and search again."""
         self.offset = max(0, self.offset + delta)
         self._do_search()
 
+    def _set_status(self, text: str | None) -> None:
+        """Show or hide a search status message."""
+        self.status_label.set_text(text or "")
+        self.status_label.set_visible(bool(text))
+
     def _do_search(self) -> None:
+        """Start an asynchronous search and ignore stale responses."""
         self._request += 1
-        req = self._request
+        request_id = self._request
+        self._set_status(None)
         run_async(
-            lambda o=self.offset: self._fetch(o),
-            lambda data, err: (
-                self._populate(data) if data and req == self._request else None
-            ),
+            lambda: self._fetch(self.offset),
+            lambda data, error: self._search_done(request_id, data, error),
         )
 
-    def _fetch(self, offset: int):
+    def _search_done(
+        self,
+        request_id: int,
+        data: dict | None,
+        error: Exception | None,
+    ) -> None:
+        """Apply a search response unless it is stale."""
+        if request_id != self._request:
+            return
+        if error:
+            self._set_status(i18n.t("search_failed", error=error))
+            return
+        self._populate(data or {})
+
+    def _fetch(self, offset: int) -> dict:
+        """Fetch one page of search results."""
         raise NotImplementedError
 
     def _populate(self, data: dict) -> None:
+        """Render one page of search results."""
         hits = data.get("hits", [])
         self.total_hits = data.get("total_hits", 0)
         self.prev_btn.set_sensitive(self.offset > 0)
         self.next_btn.set_sensitive(
             self.offset + config.cfg.modrinth.search_limit < self.total_hits
         )
+        self._set_status(None)
         self.list_box.remove_all()
         for hit in hits:
             self._add_hit_row(hit)
 
     def _add_hit_row(self, hit: dict) -> None:
+        """Add a generic project row with install action."""
+        title = GLib.markup_escape_text(hit.get("title", ""))
+        description = GLib.markup_escape_text(hit.get("description", ""))
+        row = Adw.ExpanderRow(title=title, subtitle=description)
+
+        image = Gtk.Image.new_from_icon_name(self.icon_name)
+        row.add_prefix(image)
+        self._load_icon_async(hit.get("icon_url"), image)
+
+        author = GLib.markup_escape_text(hit.get("author", i18n.cfg.unknown))
+        downloads = hit.get("downloads", 0)
+        detail = Adw.ActionRow(
+            title=i18n.t("author", name=author),
+            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
+        )
+        row.add_row(detail)
+
+        install_btn = Gtk.Button(
+            icon_name=config.cfg.icons.download,
+            tooltip_text=self.install_tooltip,
+            valign=Gtk.Align.CENTER,
+        )
+        install_btn.add_css_class("flat")
+        install_btn.connect(
+            "clicked", lambda _button, item=hit: self._on_install(item)
+        )
+        row.add_suffix(install_btn)
+        self.list_box.append(row)
+
+    def _on_install(self, hit: dict) -> None:
+        """Install a selected project."""
         raise NotImplementedError
 
+    def _installed(self, _result, error: Exception | None) -> None:
+        """Report an install result and close on success."""
+        if error:
+            self._set_status(i18n.t("installation_failed", error=error))
+            return
+        self.on_installed()
+        self.close()
+
     def _load_icon_async(self, url: str | None, image: Gtk.Image) -> None:
+        """Load a remote project icon into an image widget."""
         if not url:
             return
         run_async(
-            lambda u=url: pixbuf_from_bytes(self.modrinth.fetch(u)),
-            lambda pb, _: image.set_from_pixbuf(pb) if pb else None,
+            lambda link=url: pixbuf_from_bytes(self.modrinth.fetch(link)),
+            lambda pixbuf, _error: (
+                image.set_from_pixbuf(pixbuf) if pixbuf else None
+            ),
         )
 
 
@@ -155,6 +230,7 @@ class ModrinthDialog(_ModrinthSearchBase):
         on_installed: Callable[[], None],
     ):
         super().__init__(parent, i18n.cfg.browse_mods, service)
+        self.install_tooltip = i18n.cfg.install_mod
         self.profile = profile
         self.loader = loader
         self.version = version
@@ -164,53 +240,33 @@ class ModrinthDialog(_ModrinthSearchBase):
         )
         self._do_search()
 
-    def _fetch(self, offset: int):
-        return self.modrinth.search_mods(
-            self.query, self.loader, self.version, offset
+    def _fetch(self, offset: int) -> dict:
+        """Fetch matching mods."""
+        return self.modrinth.search(
+            config.cfg.modrinth.project_types.mod,
+            self.query,
+            offset,
+            self.loader,
+            self.version,
         )
 
-    def _add_hit_row(self, hit: dict) -> None:
-        title = GLib.markup_escape_text(hit.get("title", ""))
-        desc = GLib.markup_escape_text(hit.get("description", ""))
-        row = Adw.ExpanderRow(title=title, subtitle=desc)
-
-        img = Gtk.Image.new_from_icon_name(config.cfg.icons.mod)
-        row.add_prefix(img)
-        self._load_icon_async(hit.get("icon_url"), img)
-
-        author = GLib.markup_escape_text(hit.get("author", i18n.cfg.unknown))
-        downloads = hit.get("downloads", 0)
-        details = Adw.ActionRow(
-            title=i18n.t("author", name=author),
-            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
-        )
-        row.add_row(details)
-
-        install_btn = Gtk.Button(
-            icon_name=config.cfg.icons.download,
-            tooltip_text=i18n.cfg.install_mod,
-            valign=Gtk.Align.CENTER,
-        )
-        install_btn.add_css_class("flat")
-        install_btn.connect(
-            "clicked", lambda _, pid=hit["project_id"]: self._install(pid)
-        )
-        row.add_suffix(install_btn)
-        self.list_box.append(row)
-
-    def _install(self, project_id: str) -> None:
+    def _on_install(self, hit: dict) -> None:
+        """Download and install a mod."""
         run_async(
-            lambda: self.service.download_mod(
-                self.profile, project_id, self.loader, self.version
+            lambda: self.service.content.download_mod(
+                self.profile,
+                hit["project_id"],
+                self.loader,
+                self.version,
             ),
-            lambda _, err: (
-                (self.on_installed(), self.close()) if not err else None
-            ),
+            self._installed,
         )
 
 
 class ResourcePackDialog(_ModrinthSearchBase):
     """Resource pack search and install dialog."""
+
+    icon_name = config.cfg.icons.resourcepack
 
     def __init__(
         self,
@@ -220,50 +276,24 @@ class ResourcePackDialog(_ModrinthSearchBase):
         on_installed: Callable[[], None],
     ):
         super().__init__(parent, i18n.cfg.browse_resourcepacks, service)
+        self.install_tooltip = i18n.cfg.install_resourcepack
         self.profile = profile
         self.on_installed = on_installed
         self._do_search()
 
-    def _fetch(self, offset: int):
-        return self.modrinth.search_resourcepacks(self.query, offset)
-
-    def _add_hit_row(self, hit: dict) -> None:
-        title = GLib.markup_escape_text(hit.get("title", ""))
-        desc = GLib.markup_escape_text(hit.get("description", ""))
-        row = Adw.ExpanderRow(title=title, subtitle=desc)
-
-        img = Gtk.Image.new_from_icon_name(config.cfg.icons.resourcepack)
-        row.add_prefix(img)
-        self._load_icon_async(hit.get("icon_url"), img)
-
-        author = GLib.markup_escape_text(hit.get("author", i18n.cfg.unknown))
-        downloads = hit.get("downloads", 0)
-        details = Adw.ActionRow(
-            title=i18n.t("author", name=author),
-            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
+    def _fetch(self, offset: int) -> dict:
+        """Fetch matching resource packs."""
+        return self.modrinth.search(
+            config.cfg.modrinth.project_types.resourcepack,
+            self.query,
+            offset,
         )
-        row.add_row(details)
 
-        install_btn = Gtk.Button(
-            icon_name=config.cfg.icons.download,
-            tooltip_text=i18n.cfg.install_resourcepack,
-            valign=Gtk.Align.CENTER,
-        )
-        install_btn.add_css_class("flat")
-        title = hit.get("title")
-        install_btn.connect(
-            "clicked",
-            lambda _, pid=hit["project_id"], t=title: self._install(pid, t),
-        )
-        row.add_suffix(install_btn)
-        self.list_box.append(row)
-
-    def _install(self, project_id: str, title: str | None = None) -> None:
+    def _on_install(self, hit: dict) -> None:
+        """Download and install a resource pack."""
         run_async(
-            lambda: self.service.download_resourcepack(
-                self.profile, project_id, title
+            lambda: self.service.content.download_resourcepack(
+                self.profile, hit["project_id"], hit.get("title")
             ),
-            lambda _, err: (
-                (self.on_installed(), self.close()) if not err else None
-            ),
+            self._installed,
         )

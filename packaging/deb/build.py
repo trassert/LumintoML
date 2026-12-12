@@ -1,9 +1,11 @@
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-import tomllib
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from packaging.common import desktop_entry, read_metadata
 
 
 class DebPackageBuilder:
@@ -13,35 +15,11 @@ class DebPackageBuilder:
         self.root_dir = root_dir.resolve()
         self.dist_dir = self.root_dir / "dist"
         self.build_dir = self.dist_dir / "deb_build"
-        self.metadata = self._read_metadata()
+        self.metadata = read_metadata(self.root_dir)
         self.pkg_name = self.metadata["app_name"].lower()
         self.app_id = self.metadata["app_id"]
         self.version = self.metadata["version"]
         self.share_dir = self.build_dir / "usr" / "share" / self.pkg_name
-
-    def _read_metadata(self) -> dict[str, str]:
-        """Reads metadata from pyproject.toml and defaults/config.yml."""
-        pyproject_path = self.root_dir / "pyproject.toml"
-        config_path = self.root_dir / "defaults" / "config.yml"
-
-        with pyproject_path.open("rb") as f:
-            pyproject_data = tomllib.load(f)
-
-        with config_path.open("r", encoding="utf-8") as f:
-            config_data = yaml.safe_load(f)
-
-        project = pyproject_data.get("project", {})
-        app_cfg = config_data.get("app", {})
-
-        return {
-            "app_id": app_cfg.get("id", "bit.trassert.LumintoML"),
-            "app_name": app_cfg.get("name", "LumintoML"),
-            "version": project.get("version", "0.1.0"),
-            "description": project.get(
-                "description", "Minecraft GTK4 launcher"
-            ),
-            "maintainer": "trassert <trassert86@gmail.com>",
-        }
 
     def _prepare_dirs(self) -> None:
         """Creates the directory structure for Debian packaging."""
@@ -139,8 +117,8 @@ class DebPackageBuilder:
         bin_script.write_text(script_content, encoding="utf-8")
         bin_script.chmod(0o755)
 
-        alt_bin = self.build_dir / "usr" / "bin" / "luminto"
-        if not alt_bin.exists():
+        alt_bin = self.build_dir / "usr" / "bin" / self.metadata["command"]
+        if alt_bin.name != self.pkg_name and not alt_bin.exists():
             alt_bin.write_text(script_content, encoding="utf-8")
             alt_bin.chmod(0o755)
 
@@ -153,17 +131,15 @@ class DebPackageBuilder:
             / "applications"
             / f"{self.app_id}.desktop"
         )
-        content = (
-            "[Desktop Entry]\n"
-            f"Name={self.metadata['app_name']}\n"
-            f"Exec=/usr/bin/{self.pkg_name}\n"
-            f"Icon={self.app_id}\n"
-            "Type=Application\n"
-            "Categories=Game;\n"
-            f"Comment={self.metadata['description']}\n"
-            "Terminal=false\n"
+        desktop_file.write_text(
+            desktop_entry(
+                name=self.metadata["app_name"],
+                exec_path=f"/usr/bin/{self.pkg_name}",
+                icon=self.app_id,
+                comment=self.metadata["description"],
+            ),
+            encoding="utf-8",
         )
-        desktop_file.write_text(content, encoding="utf-8")
 
     def _copy_icons(self) -> None:
         """Copies icon images to standard hicolor directories."""

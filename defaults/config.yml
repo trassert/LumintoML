@@ -1,12 +1,15 @@
 app:
   id: bit.trassert.LumintoML
   name: LumintoML
+  command: luminto
 
 files:
   entry: main.py
+  style: defaults/style.css
   launcher_icon: ico/x512.png
   profile_marker: .luminto
   state_file: launcher_state.yml
+  tmp_suffix: .tmp
   mods_dir: mods
   mod_ext: .jar
   resourcepacks_dir: resourcepacks
@@ -14,8 +17,11 @@ files:
   rp_index: .luminto_rp_index.json
   disabled_ext: .disabled
   mrpack_index: modrinth.index.json
-  mrpack_overrides_prefix: overrides
+  loader_meta: loader.json
+  versions_dir: versions
+  options_file: options.txt
   profile_icon: icon.png
+  applications_dir: .local/share/applications
 
 window:
   size: [820, 560]
@@ -23,33 +29,107 @@ window:
   sidebar_max_width: 260
   collapse_breakpoint: "max-width: 620sp"
   island_max_width: 560
+  margin: 12
+  margin_top: 6
+  margin_bottom: 12
 
 layout:
   content_max_width: 560
   content_spacing: 24
   content_margin: 24
+  content_margin_side: 12
   bar_spacing: 12
   paginator_spacing: 8
   toast_timeout: 3
   avatar_header: 22
   avatar_row: 32
   popover_width: 260
+  popover_spacing: 6
+  popover_margin: 6
   spinner_size: 16
   nick_max_width: 12
   icon_size: 32
+  icon_spacing: 6
+  settings_width: 400
+  settings_height: 300
+  search_width: 520
+  search_height: 640
+  group_spacing: 12
+  row_spacing: 8
+  list_spacing: 4
+  search_debounce: 300
 
 loaders:
   vanilla: vanilla
+  fabric: fabric
+  forge: forge
+  neoforge: neoforge
   list:
     - [vanilla, Vanilla]
     - [fabric, Fabric]
     - [forge, Forge]
     - [neoforge, NeoForge]
 
+minecraft:
+  release_type: release
+  loader_key: loader
+  game_version_key: gameVersion
+  inherits_from_key: inheritsFrom
+  version_meta_suffix: .json
+  options_resourcepacks: "resourcePacks:"
+  options_pack_prefix: "file/"
+  metadata:
+    fabric_mod: fabric.mod.json
+    resourcepack: pack.mcmeta
+    resourcepack_icon: pack.png
+    name_key: name
+    icon_key: icon
+    pack_key: pack
+    description_key: description
+    description_fallback: fallback
+    color_code_pattern: "§."
+
+mrpack:
+  dependencies: dependencies
+  minecraft_dependency: minecraft
+  loaders:
+    fabric-loader: fabric
+    quilt-loader: quilt
+    forge: forge
+    neoforge: neoforge
+
+modrinth:
+  api_url: "https://api.modrinth.com/v2"
+  search_limit: 20
+  user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
+  timeout: 10
+  project_types:
+    mod: mod
+    modpack: modpack
+    resourcepack: resourcepack
+  facets:
+    project_type: "project_type:{value}"
+    loader: "categories:{value}"
+    version: "versions:{value}"
+  paths:
+    search: search
+    versions: "project/{project}/version"
+    version: "version/{version}"
+
+settings:
+  users_key: users
+  active_key: active
+  locale_key: locale
+
+offline:
+  uuid: 00000000-0000-0000-0000-000000000000
+  token: "0"
+  default_username: Player
+
 icons:
   mod: application-x-addon-symbolic
   resourcepack: image-x-generic-symbolic
-  language: applications-office-symbolic
+  settings: emblem-system-symbolic
   sidebar_show: sidebar-show-symbolic
   sidebar_hide: sidebar-hide-symbolic
   folder: folder-symbolic
@@ -61,20 +141,10 @@ icons:
   check: object-select-symbolic
   menu: view-more-symbolic
 
-offline:
-  uuid: 00000000-0000-0000-0000-000000000000
-  token: "0"
-  default_username: Player
-
-modrinth:
-  api_url: "https://api.modrinth.com/v2"
-  search_limit: 20
-  user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
-  timeout: 10
-
 i18n:
   default_locale: en
   locales_dir: i18n
+  locale_file: "{code}.yml"
   locales:
-    - [en, English]
-    - [ru, Русский]
+    - [en, English, "🇺🇸"]
+    - [ru, Русский, "🇷🇺"]

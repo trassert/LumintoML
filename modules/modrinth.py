@@ -1,4 +1,4 @@
-"""Modrinth API client for searching and downloading mods and modpacks."""
+"""Modrinth API client for searching and downloading projects."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ class ModrinthError(Exception):
 
 
 class ModrinthService:
-    """Search and download mods and modpacks from Modrinth."""
+    """Search and download projects from Modrinth."""
 
     def __init__(self) -> None:
         self.base = config.cfg.modrinth.api_url
@@ -32,6 +32,7 @@ class ModrinthService:
     def _request(
         self, url: str, params: dict | None = None
     ) -> requests.Response:
+        """Perform a GET request and raise on HTTP errors."""
         response = self.session.get(
             url, params=params, timeout=config.cfg.modrinth.timeout
         )
@@ -43,51 +44,31 @@ class ModrinthService:
         return self._request(url).content
 
     def _get(self, path: str, params: dict | None = None) -> dict:
+        """Fetch and decode a JSON API response."""
         return self._request(f"{self.base}/{path}", params).json()
 
-    def search_mods(
-        self, query: str, loader: str, version: str, offset: int = 0
+    def search(
+        self,
+        project_type: str,
+        query: str,
+        offset: int = 0,
+        loader: str | None = None,
+        version: str | None = None,
     ) -> dict:
-        """Search mods for a specific loader and Minecraft version with pagination."""
+        """Search projects of a type with optional loader and version filters."""
         facets = [
-            ["project_type:mod"],
-            [f"categories:{loader}"],
-            [f"versions:{version}"],
+            [config.cfg.modrinth.facets.project_type.format(value=project_type)]
         ]
+        if loader:
+            facets.append(
+                [config.cfg.modrinth.facets.loader.format(value=loader)]
+            )
+        if version:
+            facets.append(
+                [config.cfg.modrinth.facets.version.format(value=version)]
+            )
         return self._get(
-            "search",
-            {
-                "query": query,
-                "facets": json.dumps(facets),
-                "limit": config.cfg.modrinth.search_limit,
-                "offset": offset,
-            },
-        )
-
-    def search_modpacks(
-        self, query: str, loader: str, version: str, offset: int = 0
-    ) -> dict:
-        """Search modpacks for a specific loader and Minecraft version with pagination."""
-        facets = [
-            ["project_type:modpack"],
-            [f"categories:{loader}"],
-            [f"versions:{version}"],
-        ]
-        return self._get(
-            "search",
-            {
-                "query": query,
-                "facets": json.dumps(facets),
-                "limit": config.cfg.modrinth.search_limit,
-                "offset": offset,
-            },
-        )
-
-    def search_resourcepacks(self, query: str, offset: int = 0) -> dict:
-        """Search resource packs with pagination."""
-        facets = [["project_type:resourcepack"]]
-        return self._get(
-            "search",
+            config.cfg.modrinth.paths.search,
             {
                 "query": query,
                 "facets": json.dumps(facets),
@@ -102,61 +83,53 @@ class ModrinthService:
         loader: str | None = None,
         version: str | None = None,
     ) -> list[dict]:
-        """Get versions of a project, optionally filtered by loader and game version."""
+        """Get versions of a project, optionally filtered by loader and version."""
         params = {}
         if loader:
             params["loaders"] = json.dumps([loader])
         if version:
             params["game_versions"] = json.dumps([version])
-        return self._get(f"project/{project_id}/version", params)
+        path = config.cfg.modrinth.paths.versions.format(project=project_id)
+        return self._get(path, params)
+
+    def _primary_file(self, version_data: dict) -> dict:
+        """Return the primary file of a version."""
+        return next(
+            (file for file in version_data["files"] if file["primary"]),
+            version_data["files"][0],
+        )
+
+    def _download_file(self, file: dict, directory: Path) -> Path:
+        """Download an API file entry into a directory."""
+        target = directory / file["filename"]
+        directory.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(self.fetch(file["url"]))
+        return target
 
     def download(
-        self, project_id: str, loader: str, game_version: str, directory: Path
+        self,
+        project_id: str,
+        loader: str | None,
+        game_version: str | None,
+        directory: Path,
     ) -> Path:
         """Download the latest compatible version's primary file."""
         versions = self.versions(project_id, loader, game_version)
         if not versions:
             raise ModrinthError(project_id)
-        latest = versions[0]
-        file = next(
-            (f for f in latest["files"] if f["primary"]), latest["files"][0]
-        )
-        target = directory / file["filename"]
-        directory.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(self.fetch(file["url"]))
-        return target
+        return self._download_file(self._primary_file(versions[0]), directory)
 
     def download_modpack_version(
-        self, project_id: str, version_id: str, directory: Path
+        self, version_id: str, directory: Path
     ) -> Path:
         """Download a specific modpack version file."""
-        version_data = self._get(f"version/{version_id}")
-        file = next(
-            (f for f in version_data["files"] if f["primary"]),
-            version_data["files"][0],
+        version_data = self._get(
+            config.cfg.modrinth.paths.version.format(version=version_id)
         )
-        target = directory / file["filename"]
-        directory.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(self.fetch(file["url"]))
-        return target
-
-    def get_version_data(self, version_id: str) -> dict:
-        """Get full version data including files."""
-        return self._get(f"version/{version_id}")
+        return self._download_file(self._primary_file(version_data), directory)
 
     def read_modpack_index(self, mrpack: Path) -> dict:
         """Parse the modpack index embedded in a downloaded mrpack file."""
         index_name = config.cfg.files.mrpack_index
         with zipfile.ZipFile(mrpack) as archive:
             return json.loads(archive.read(index_name))
-
-    def extract_overrides(self, mrpack: Path, directory: Path) -> None:
-        """Write embedded override files from a modpack into the profile."""
-        prefix = config.cfg.files.mrpack_overrides_prefix
-        with zipfile.ZipFile(mrpack) as archive:
-            for name in archive.namelist():
-                if not name.startswith(prefix + "/"):
-                    continue
-                target = directory / name.removeprefix(prefix + "/")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(archive.read(name))

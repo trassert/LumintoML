@@ -13,14 +13,21 @@ class DesktopEntry:
         self.executable = executable
 
     def install(self) -> None:
+        """Write the desktop entry unless it is already up to date."""
         target = (
             Path.home()
-            / ".local/share/applications"
+            / config.cfg.files.applications_dir
             / f"{config.cfg.app.id}.desktop"
         )
+        content = self.entry()
         try:
+            if (
+                target.exists()
+                and target.read_text(encoding="utf-8") == content
+            ):
+                return
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(self.entry(), encoding="utf-8")
+            target.write_text(content, encoding="utf-8")
         except OSError:
             pass
 
