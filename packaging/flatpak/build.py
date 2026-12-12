@@ -44,6 +44,7 @@ class FlatpakPackageBuilder:
 
     def _generate_manifest(self) -> dict:
         """Generates Flatpak manifest dictionary."""
+        repo_rel_path = "../../.."
         return {
             "id": self.app_id,
             "runtime": "org.gnome.Platform",
@@ -80,7 +81,7 @@ class FlatpakPackageBuilder:
                     "sources": [
                         {
                             "type": "dir",
-                            "path": "..",
+                            "path": repo_rel_path,
                         }
                     ],
                 }
