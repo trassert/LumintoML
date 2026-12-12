@@ -21,6 +21,9 @@ delete_resourcepack: Delete resource pack
 delete_resourcepack_heading: Delete Resource Pack
 delete_resourcepack_body: "Delete “{filename}” from the resourcepacks folder?"
 resourcepack_deleted: "Resource pack “{filename}” deleted"
+browse_resourcepacks: Browse Resource Packs
+add_resourcepack: Add resource pack from Modrinth
+install_resourcepack: Install resource pack
 delete_profile: Delete Profile
 rename_profile: Rename Profile
 loading_versions: Loading versions…

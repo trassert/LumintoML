@@ -21,7 +21,7 @@ from modules.data import MinecraftService, UserManager  # noqa: E402
 from modules.instance_page import InstancePage  # noqa: E402
 from modules.language_menu import LanguageMenu  # noqa: E402
 from modules.modpack_dialog import ModpackDialog  # noqa: E402
-from modules.modrinth_dialog import ModrinthDialog  # noqa: E402
+from modules.modrinth_dialog import ModrinthDialog, ResourcePackDialog  # noqa: E402
 from modules.settings import Settings  # noqa: E402
 from modules.sidebar import ProfileSidebar  # noqa: E402
 from modules.utils import ask_name, open_folder, run_async, wrap  # noqa: E402
@@ -111,6 +111,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.on_loader_changed_ui,
             self.open_modrinth_dialog,
             self.delete_mod,
+            self.open_resourcepack_dialog,
             self.delete_resourcepack,
         )
         self.actions = ActionBar(
@@ -445,6 +446,14 @@ class LauncherWindow(Adw.ApplicationWindow):
             return
         ModrinthDialog(
             self, profile, loader, version, self.service, self.refresh_state
+        ).present()
+
+    def open_resourcepack_dialog(self) -> None:
+        profile = self.profiles.selected()
+        if not profile:
+            return
+        ResourcePackDialog(
+            self, profile, self.service, self.refresh_state
         ).present()
 
     def install_clicked(self) -> None:

@@ -83,6 +83,19 @@ class ModrinthService:
             },
         )
 
+    def search_resourcepacks(self, query: str, offset: int = 0) -> dict:
+        """Search resource packs with pagination."""
+        facets = [["project_type:resourcepack"]]
+        return self._get(
+            "search",
+            {
+                "query": query,
+                "facets": json.dumps(facets),
+                "limit": config.cfg.modrinth.search_limit,
+                "offset": offset,
+            },
+        )
+
     def versions(
         self,
         project_id: str,

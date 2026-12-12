@@ -29,6 +29,7 @@ class InstancePage(Gtk.Box):
         on_loader_changed: Callable,
         on_add_mod: Callable,
         on_delete_mod: Callable[[str], None],
+        on_add_resourcepack: Callable,
         on_delete_resourcepack: Callable[[str], None],
     ):
         super().__init__(
@@ -47,6 +48,7 @@ class InstancePage(Gtk.Box):
         self.on_version_changed = on_version_changed
         self.on_add_mod = on_add_mod
         self.on_delete_mod = on_delete_mod
+        self.on_add_resourcepack = on_add_resourcepack
         self.on_delete_resourcepack = on_delete_resourcepack
         self._current_mods_sig: tuple | None = ()
         self._current_resourcepacks_sig: tuple | None = ()
@@ -103,6 +105,16 @@ class InstancePage(Gtk.Box):
             title=i18n.cfg.resourcepacks, visible=False
         )
         self.resourcepacks_row.set_icon_name(config.cfg.icons.resourcepack)
+        self.add_rp_btn = Gtk.Button(
+            icon_name=config.cfg.icons.add,
+            tooltip_text=i18n.cfg.add_resourcepack,
+            valign=Gtk.Align.CENTER,
+        )
+        self.add_rp_btn.add_css_class("flat")
+        self.add_rp_btn.connect(
+            "clicked", lambda *_: self.on_add_resourcepack()
+        )
+        self.resourcepacks_row.add_suffix(self.add_rp_btn)
         self._resourcepack_rows: list[Adw.ActionRow] = []
 
         group = Adw.PreferencesGroup()
@@ -122,6 +134,7 @@ class InstancePage(Gtk.Box):
         self.mods_row.set_title(i18n.cfg.mods)
         self.add_mod_btn.set_tooltip_text(i18n.cfg.add_mod)
         self.resourcepacks_row.set_title(i18n.cfg.resourcepacks)
+        self.add_rp_btn.set_tooltip_text(i18n.cfg.add_resourcepack)
         self._current_mods_sig = None
         self._current_resourcepacks_sig = None
 

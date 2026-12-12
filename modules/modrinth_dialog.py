@@ -165,7 +165,7 @@ class ModrinthDialog(_ModrinthSearchBase):
         self._do_search()
 
     def _fetch(self, offset: int):
-        return self.modrinth.search(
+        return self.modrinth.search_mods(
             self.query, self.loader, self.version, offset
         )
 
@@ -202,6 +202,64 @@ class ModrinthDialog(_ModrinthSearchBase):
         run_async(
             lambda: self.service.download_mod(
                 self.profile, project_id, self.loader, self.version
+            ),
+            lambda _, err: (
+                (self.on_installed(), self.close()) if not err else None
+            ),
+        )
+
+
+class ResourcePackDialog(_ModrinthSearchBase):
+    """Resource pack search and install dialog."""
+
+    def __init__(
+        self,
+        parent: Gtk.Widget,
+        profile: str,
+        service: MinecraftService,
+        on_installed: Callable[[], None],
+    ):
+        super().__init__(parent, i18n.cfg.browse_resourcepacks, service)
+        self.profile = profile
+        self.on_installed = on_installed
+        self._do_search()
+
+    def _fetch(self, offset: int):
+        return self.modrinth.search_resourcepacks(self.query, offset)
+
+    def _add_hit_row(self, hit: dict) -> None:
+        title = GLib.markup_escape_text(hit.get("title", ""))
+        desc = GLib.markup_escape_text(hit.get("description", ""))
+        row = Adw.ExpanderRow(title=title, subtitle=desc)
+
+        img = Gtk.Image.new_from_icon_name(config.cfg.icons.resourcepack)
+        row.add_prefix(img)
+        self._load_icon_async(hit.get("icon_url"), img)
+
+        author = GLib.markup_escape_text(hit.get("author", i18n.cfg.unknown))
+        downloads = hit.get("downloads", 0)
+        details = Adw.ActionRow(
+            title=i18n.t("author", name=author),
+            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
+        )
+        row.add_row(details)
+
+        install_btn = Gtk.Button(
+            icon_name=config.cfg.icons.download,
+            tooltip_text=i18n.cfg.install_resourcepack,
+            valign=Gtk.Align.CENTER,
+        )
+        install_btn.add_css_class("flat")
+        install_btn.connect(
+            "clicked", lambda _, pid=hit["project_id"]: self._install(pid)
+        )
+        row.add_suffix(install_btn)
+        self.list_box.append(row)
+
+    def _install(self, project_id: str) -> None:
+        run_async(
+            lambda: self.service.download_resourcepack(
+                self.profile, project_id
             ),
             lambda _, err: (
                 (self.on_installed(), self.close()) if not err else None

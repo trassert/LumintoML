@@ -322,6 +322,13 @@ class MinecraftService:
         mods_dir = self.directory_for(profile) / config.cfg.files.mods_dir
         return self.modrinth.download(project_id, loader, version, mods_dir)
 
+    def download_resourcepack(self, profile: str, project_id: str) -> Path:
+        """Download a resource pack from Modrinth for profile."""
+        rp_dir = (
+            self.directory_for(profile) / config.cfg.files.resourcepacks_dir
+        )
+        return self.modrinth.download(project_id, None, None, rp_dir)
+
     def resourcepacks_for(self, profile: str | None) -> list[dict]:
         """Return list of resource pack info dicts cached by directory modification time."""
         if not profile:
