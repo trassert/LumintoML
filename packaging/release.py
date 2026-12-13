@@ -9,8 +9,8 @@ from pathlib import Path
 import tomllib
 
 SECTIONS = {
-    "feat": "Features",
     "fix": "Fixes",
+    "feat": "Features",
     "perf": "Performance",
     "refactor": "Refactoring",
     "docs": "Documentation",
