@@ -9,8 +9,8 @@ from pathlib import Path
 import tomllib
 
 SECTIONS = {
-    "fix": "Fixes",
     "feat": "Features",
+    "fix": "Fixes",
     "perf": "Performance",
     "refactor": "Refactoring",
     "docs": "Documentation",
@@ -75,10 +75,12 @@ class Release:
         previous = previous or self.previous_tag()
         sections: dict[str, list[str]] = {}
         for sha, subject in self._commits(previous):
-            kind = subject.split(":", 1)[0].split("(", 1)[0].lower()
+            kind, _, message = subject.partition(":")
+            kind = kind.split("(", 1)[0].strip().lower()
             section = SECTIONS.get(kind, OTHER)
+            text = message.strip() if kind in SECTIONS else subject
             link = f"[{sha[:7]}](https://github.com/{repository}/commit/{sha})"
-            sections.setdefault(section, []).append(f"- {link} {subject}")
+            sections.setdefault(section, []).append(f"- {link} {text}")
         order = [*SECTIONS.values(), OTHER]
         blocks = [
             f"{name}:\n" + "\n".join(sections[name])
