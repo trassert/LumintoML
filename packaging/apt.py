@@ -100,7 +100,7 @@ class AptRepository:
             check=True,
         )
         exported = subprocess.run(
-            ["gpg", "--armor", "--export"],
+            ["gpg", "--export"],
             check=True,
             capture_output=True,
         )

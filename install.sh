@@ -3,7 +3,7 @@ set -eu
 
 repo="https://trassert.github.io/LumintoML"
 installer="https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh"
-key="https://raw.githubusercontent.com/trassert/LumintoML/gh-pages/lumintoml.gpg"
+key="https://raw.githubusercontent.com/trassert/LumintoML/main/lumintoml.gpg"
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "Run this script as root, for example:" >&2
