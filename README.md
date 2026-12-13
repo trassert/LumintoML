@@ -14,11 +14,7 @@
 APT repository for Debian and Ubuntu:
 
 ```sh
-sudo mkdir -p /etc/apt/keyrings
-sudo curl -fsSL https://trassert.github.io/LumintoML/lumintoml.gpg -o /etc/apt/keyrings/lumintoml.gpg
-echo "deb [signed-by=/etc/apt/keyrings/lumintoml.gpg] https://trassert.github.io/LumintoML/ stable main" | sudo tee /etc/apt/sources.list.d/lumintoml.list
-sudo apt update
-sudo apt install lumintoml
+curl -fsSL https://trassert.github.io/LumintoML/install.sh | sudo sh
 ```
 
 Updates are installed with `sudo apt upgrade`.
