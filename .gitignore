@@ -14,3 +14,7 @@ uv.lock
 # Config
 config.yml
 !defaults/config.yml
+
+# Release artifacts
+apt-repo/
+release-notes.md

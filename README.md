@@ -9,6 +9,18 @@
 
 🐍 LumintoML (Luminto Minecraft Launcher) - Just a simple Minecraft launcher, written for Linux using Python and GTK4.
 
+### Installation
+
+APT repository for Debian and Ubuntu:
+
+```sh
+echo "deb [trusted=yes] https://trassert.github.io/LumintoML/ stable main" | sudo tee /etc/apt/sources.list.d/lumintoml.list
+sudo apt update
+sudo apt install lumintoml
+```
+
+Updates are installed with `sudo apt upgrade`.
+
 ### Supported features:
 - [x] Profiles - allows you to easily manage multiple installations of Minecraft at once.
 - [x] Popular mod loaders: Fabric, Forge, Neoforge, Vanilla

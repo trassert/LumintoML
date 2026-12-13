@@ -7,6 +7,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -47,6 +51,32 @@ jobs:
       - name: Write release notes
         if: steps.tag.outputs.tag != ''
         run: python3 packaging/release.py notes "${{ github.repository }}" > release-notes.md
+
+      - name: Prepare APT repository
+        if: steps.tag.outputs.tag != ''
+        run: |
+          mkdir -p apt-repo
+          if git fetch --depth=1 origin gh-pages; then
+            git archive FETCH_HEAD | tar -x -C apt-repo
+          fi
+
+      - name: Update APT repository
+        if: steps.tag.outputs.tag != ''
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dpkg-dev
+          python3 packaging/apt.py apt-repo dist/*.deb
+
+      - name: Publish APT repository
+        if: steps.tag.outputs.tag != ''
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./apt-repo
+          force_orphan: true
 
       - name: Publish release
         if: steps.tag.outputs.tag != ''
