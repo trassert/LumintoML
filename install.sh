@@ -3,6 +3,7 @@ set -eu
 
 repo="https://trassert.github.io/LumintoML"
 installer="https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh"
+key="https://raw.githubusercontent.com/trassert/LumintoML/gh-pages/lumintoml.gpg"
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "Run this script as root, for example:" >&2
@@ -11,7 +12,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 install -d -m 755 /etc/apt/keyrings
-curl -fsSL "$repo/lumintoml.gpg" -o /etc/apt/keyrings/lumintoml.gpg
+curl -fsSL "$key" -o /etc/apt/keyrings/lumintoml.gpg
 chmod 644 /etc/apt/keyrings/lumintoml.gpg
 echo "deb [signed-by=/etc/apt/keyrings/lumintoml.gpg] $repo/ stable main" \
     > /etc/apt/sources.list.d/lumintoml.list
