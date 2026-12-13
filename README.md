@@ -9,7 +9,7 @@
 
 🐍 LumintoML (Luminto Minecraft Launcher) - Just a simple Minecraft launcher, written for Linux using Python and GTK4.
 
-### Installation
+## <img src="https://img.icons8.com/color/48/000000/debian.png" width="24"/> <img src="https://img.icons8.com/color/48/000000/ubuntu.png" width="24"/> Debian, Ubuntu
 
 APT repository for Debian and Ubuntu:
 
