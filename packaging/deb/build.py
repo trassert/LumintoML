@@ -5,7 +5,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from packaging.common import desktop_entry, read_metadata
+from packaging.common import (
+    desktop_entry,
+    installed_config,
+    read_metadata,
+)
 
 
 class DebPackageBuilder:
@@ -82,9 +86,11 @@ class DebPackageBuilder:
             dirs_exist_ok=True,
             ignore=ignore_pyc,
         )
-        shutil.copy2(
-            self.root_dir / "defaults" / "config.yml",
-            self.share_dir / "config.yml",
+        (self.share_dir / "config.yml").write_text(
+            installed_config(
+                self.root_dir / "defaults" / "config.yml", self.version
+            ),
+            encoding="utf-8",
         )
 
     def _vendor_dependencies(self) -> None:

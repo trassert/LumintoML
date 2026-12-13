@@ -6,7 +6,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from packaging.common import desktop_entry, read_metadata
+from packaging.common import (
+    desktop_entry,
+    installed_config,
+    read_metadata,
+)
 
 
 class FlatpakPackageBuilder:
@@ -48,7 +52,7 @@ class FlatpakPackageBuilder:
                         f"mkdir -p /app/share/{self.pkg_name} /app/bin /app/share/applications /app/share/icons/hicolor/512x512/apps /app/share/icons/hicolor/64x64/apps",
                         f"cp main.py /app/share/{self.pkg_name}/",
                         f"cp -r modules defaults i18n ico /app/share/{self.pkg_name}/",
-                        f"cp defaults/config.yml /app/share/{self.pkg_name}/config.yml",
+                        f"cp packaging/flatpak/config.yml /app/share/{self.pkg_name}/config.yml",
                         f'printf "#!/bin/sh\\ncd /app/share/{self.pkg_name}\\nexec python3 main.py \\"\\$@\\"\\n" > /app/bin/{self.pkg_name}',
                         f"chmod +x /app/bin/{self.pkg_name}",
                         f"ln -sf /app/bin/{self.pkg_name} /app/bin/{self.metadata['command']}",
@@ -76,6 +80,17 @@ class FlatpakPackageBuilder:
                 exec_path=self.metadata["command"],
                 icon=self.app_id,
                 comment=self.metadata["description"],
+            ),
+            encoding="utf-8",
+        )
+
+    def _write_config(self) -> None:
+        """Writes the installed config with the packaged version filled in."""
+        self.packaging_dir.mkdir(parents=True, exist_ok=True)
+        (self.packaging_dir / "config.yml").write_text(
+            installed_config(
+                self.root_dir / "defaults" / "config.yml",
+                self.metadata["version"],
             ),
             encoding="utf-8",
         )
@@ -116,6 +131,7 @@ class FlatpakPackageBuilder:
         self.packaging_dir.mkdir(parents=True, exist_ok=True)
 
         self._write_desktop_file()
+        self._write_config()
         self._generate_flatpakref()
         self._generate_local_install_script()
         manifest_data = self._generate_manifest()

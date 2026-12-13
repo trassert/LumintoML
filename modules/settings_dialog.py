@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.app_info import AppInfo  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -44,8 +45,23 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         self.row.add_suffix(self.selector)
         self.group.add(self.row)
+
+        self.info = AppInfo()
+        self.about = Adw.PreferencesGroup(title=i18n.cfg.about)
+        self.version_row = Adw.ActionRow(
+            title=i18n.cfg.version,
+            subtitle=self.info.version or i18n.cfg.unknown,
+        )
+        self.source_row = Adw.ActionRow(
+            title=i18n.cfg.installation_source,
+            subtitle=self.info.source_label(),
+        )
+        self.about.add(self.version_row)
+        self.about.add(self.source_row)
+
         page = Adw.PreferencesPage()
         page.add(self.group)
+        page.add(self.about)
         self.add(page)
 
     def _current_index(self) -> int:
@@ -71,3 +87,8 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.group.set_title(i18n.cfg.general)
         self.row.set_title(i18n.cfg.language)
         self.row.set_subtitle(i18n.cfg.select_language)
+        self.about.set_title(i18n.cfg.about)
+        self.version_row.set_title(i18n.cfg.version)
+        self.version_row.set_subtitle(self.info.version or i18n.cfg.unknown)
+        self.source_row.set_title(i18n.cfg.installation_source)
+        self.source_row.set_subtitle(self.info.source_label())

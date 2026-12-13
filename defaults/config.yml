@@ -2,9 +2,11 @@ app:
   id: bit.trassert.LumintoML
   name: LumintoML
   command: luminto
+  version: ""
 
 files:
   entry: main.py
+  project: pyproject.toml
   style: defaults/style.css
   launcher_icon: ico/x512.png
   profile_marker: .luminto
@@ -120,6 +122,16 @@ settings:
   users_key: users
   active_key: active
   locale_key: locale
+
+distribution:
+  flatpak_marker: /.flatpak-info
+  deb_path: "/usr/share/{package}"
+  source_marker: .git
+  source_keys:
+    deb: source_deb
+    flatpak: source_flatpak
+    source: source_source
+    unknown: unknown
 
 offline:
   uuid: 00000000-0000-0000-0000-000000000000

@@ -30,6 +30,13 @@ def read_metadata(root: Path) -> dict[str, str]:
     }
 
 
+def installed_config(defaults: Path, version: str) -> str:
+    """Return the default config with the packaged version filled in."""
+    data = yaml.safe_load(defaults.read_text(encoding="utf-8"))
+    data["app"]["version"] = version
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+
 def desktop_entry(
     *,
     name: str,
