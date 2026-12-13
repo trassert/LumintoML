@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Detect version bump
+        id: version
+        run: |
+          version=$(python3 packaging/release.py changed "${{ github.event.before }}")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag
+        id: tag
+        if: steps.version.outputs.version != ''
+        run: |
+          tag="v${{ steps.version.outputs.version }}"
+          if git rev-parse --verify --quiet "$tag"; then
+            echo "Tag $tag already exists, skipping release"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        if: steps.tag.outputs.tag != ''
+        run: python3 -m pip install pyyaml
+
+      - name: Build deb
+        if: steps.tag.outputs.tag != ''
+        run: make deb
+
+      - name: Write release notes
+        if: steps.tag.outputs.tag != ''
+        run: python3 packaging/release.py notes "${{ github.repository }}" > release-notes.md
+
+      - name: Publish release
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.tag.outputs.tag }}" dist/*.deb \
+            --target "$GITHUB_SHA" \
+            --title "Release ${{ steps.version.outputs.version }}" \
+            --notes-file release-notes.md
