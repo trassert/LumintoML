@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import tomllib
 from typing import TYPE_CHECKING
 
-import tomllib
 import yaml
 
 if TYPE_CHECKING:
