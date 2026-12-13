@@ -14,7 +14,7 @@
 APT repository for Debian and Ubuntu:
 
 ```sh
-curl -fsSL https://trassert.github.io/LumintoML/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh | sudo sh
 ```
 
 Updates are installed with `sudo apt upgrade`.
