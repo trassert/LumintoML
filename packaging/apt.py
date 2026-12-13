@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from email.utils import format_datetime
 from pathlib import Path
 
+ARCHITECTURES = ("all", "amd64", "arm64", "i386", "armhf")
+
 
 class AptRepository:
     """Assembles an APT repository from Debian packages."""
@@ -20,7 +22,6 @@ class AptRepository:
         self.root = root
         self.pool = root / "pool" / "main" / "l" / "lumintoml"
         self.dists = root / "dists" / "stable"
-        self.binary = self.dists / "main" / "binary-all"
 
     def add(self, packages: list[Path]) -> None:
         """Copies packages into the repository pool."""
@@ -39,24 +40,29 @@ class AptRepository:
 
     def index(self) -> None:
         """Writes Packages, Packages.gz and Release indexes."""
-        self.binary.mkdir(parents=True, exist_ok=True)
         packages = self._scan()
-        (self.binary / "Packages").write_bytes(packages)
-        (self.binary / "Packages.gz").write_bytes(
-            gzip.compress(packages, mtime=0)
-        )
+        compressed = gzip.compress(packages, mtime=0)
+        for architecture in ARCHITECTURES:
+            binary = self.dists / "main" / f"binary-{architecture}"
+            binary.mkdir(parents=True, exist_ok=True)
+            (binary / "Packages").write_bytes(packages)
+            (binary / "Packages.gz").write_bytes(compressed)
         (self.root / ".nojekyll").touch()
         (self.dists / "Release").write_text(self._release(), encoding="utf-8")
 
     def _release(self) -> str:
         """Returns the Release file contents with package checksums."""
-        files = [self.binary / "Packages", self.binary / "Packages.gz"]
+        files = [
+            self.dists / "main" / f"binary-{architecture}" / name
+            for architecture in ARCHITECTURES
+            for name in ("Packages", "Packages.gz")
+        ]
         lines = [
             "Origin: LumintoML",
             "Label: LumintoML",
             "Suite: stable",
             "Codename: stable",
-            "Architectures: all",
+            f"Architectures: {' '.join(ARCHITECTURES)}",
             "Components: main",
             "Description: LumintoML APT repository",
             f"Date: {format_datetime(datetime.now(UTC))}",

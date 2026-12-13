@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,6 +27,10 @@ jobs:
       - name: Detect version bump
         id: version
         run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "republish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           version=$(python3 packaging/release.py changed "${{ github.event.before }}")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -53,7 +58,7 @@ jobs:
         run: python3 packaging/release.py notes "${{ github.repository }}" > release-notes.md
 
       - name: Prepare APT repository
-        if: steps.tag.outputs.tag != ''
+        if: steps.version.outputs.version != '' || steps.version.outputs.republish == 'true'
         run: |
           mkdir -p apt-repo
           if git fetch --depth=1 origin gh-pages; then
@@ -61,18 +66,22 @@ jobs:
           fi
 
       - name: Update APT repository
-        if: steps.tag.outputs.tag != ''
+        if: steps.version.outputs.version != '' || steps.version.outputs.republish == 'true'
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq dpkg-dev
-          python3 packaging/apt.py apt-repo dist/*.deb
+          if ls dist/*.deb >/dev/null 2>&1; then
+            python3 packaging/apt.py apt-repo dist/*.deb
+          else
+            python3 packaging/apt.py apt-repo
+          fi
           cp install.sh apt-repo/install.sh
 
       - name: Publish APT repository
-        if: steps.tag.outputs.tag != ''
+        if: steps.version.outputs.version != '' || steps.version.outputs.republish == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
