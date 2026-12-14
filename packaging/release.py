@@ -12,6 +12,7 @@ SECTIONS = {
     "fix": "Fixes",
     "perf": "Performance",
     "refactor": "Refactoring",
+    "doc": "Documentation",
     "docs": "Documentation",
     "build": "Build",
     "ci": "CI",
@@ -59,28 +60,35 @@ class Release:
         except subprocess.CalledProcessError:
             return ""
 
-    def _commits(self, previous: str) -> list[tuple[str, str]]:
-        """Returns hashes and subjects of commits after the previous tag."""
+    def _commits(self, previous: str) -> list[tuple[str, list[str]]]:
+        """Returns hashes and change lines of commits after the previous tag."""
         rev = f"{previous}..HEAD" if previous else "HEAD"
-        rows = self._git("log", "--no-merges", "--format=%H%x00%s", rev)
+        rows = self._git("log", "--no-merges", "--format=%H%x00%B%x1e", rev)
         commits = []
-        for row in rows.splitlines():
-            sha, subject = row.split("\x00", 1)
-            commits.append((sha, subject))
+        for row in rows.split("\x1e"):
+            row = row.strip("\n")
+            if not row:
+                continue
+            sha, body = row.split("\x00", 1)
+            lines = [
+                line.strip() for line in body.split("\n\n")[0].splitlines()
+            ]
+            commits.append((sha, [line for line in lines if line]))
         return commits
 
     def notes(self, repository: str, previous: str = "") -> str:
         """Returns grouped markdown notes for commits since the previous tag."""
         previous = previous or self.previous_tag()
         sections: dict[str, list[str]] = {}
-        for sha, subject in self._commits(previous):
-            kind, _, message = subject.partition(":")
-            kind = kind.split("(", 1)[0].strip().lower()
-            section = SECTIONS.get(kind, OTHER)
-            text = message.strip() if kind in SECTIONS else subject
+        for sha, lines in self._commits(previous):
             link = f"[{sha[:7]}](https://github.com/{repository}/commit/{sha})"
-            sections.setdefault(section, []).append(f"- {link} {text}")
-        order = [*SECTIONS.values(), OTHER]
+            for line in lines:
+                kind, _, message = line.partition(":")
+                kind = kind.split("(", 1)[0].strip().lower()
+                section = SECTIONS.get(kind, OTHER)
+                text = message.strip() if kind in SECTIONS else line
+                sections.setdefault(section, []).append(f"- {link} {text}")
+        order = [*dict.fromkeys(SECTIONS.values()), OTHER]
         blocks = [
             f"{name}:\n" + "\n".join(sections[name])
             for name in order
