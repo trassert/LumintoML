@@ -34,6 +34,8 @@ class ContentRow:
         on_select: Callable[[str, bool], None],
     ):
         self.filename = item["filename"]
+        self._select_mode = False
+        self._update_available = False
         self.row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
         self.check = Gtk.CheckButton(valign=Gtk.Align.CENTER, visible=False)
         self._check_handler = self.check.connect(
@@ -63,6 +65,7 @@ class ContentRow:
             icon_name=config.cfg.icons.update_content,
             tooltip_text=update_tooltip,
             valign=Gtk.Align.CENTER,
+            visible=False,
         )
         self.update_btn.add_css_class("flat")
         self.update_btn.connect("clicked", lambda *_: on_update(self.filename))
@@ -84,9 +87,11 @@ class ContentRow:
 
     def set_select_mode(self, active: bool) -> None:
         """Show selection checkbox or regular row controls."""
+        self._select_mode = active
         self.check.set_visible(active)
-        for widget in (self.update_btn, self.delete_btn, self.switch):
+        for widget in (self.delete_btn, self.switch):
             widget.set_visible(not active)
+        self._sync_update()
 
     def set_selected(self, selected: bool) -> None:
         """Update the checkbox without emitting selection callbacks."""
@@ -95,10 +100,18 @@ class ContentRow:
         self.check.handler_unblock(self._check_handler)
 
     def set_update_available(self, available: bool) -> None:
-        """Highlight the update button when a newer version exists."""
+        """Show and highlight the update button when a newer version exists."""
+        self._update_available = available
         if available:
             self.update_btn.remove_css_class("flat")
             self.update_btn.add_css_class("suggested-action")
         else:
             self.update_btn.remove_css_class("suggested-action")
             self.update_btn.add_css_class("flat")
+        self._sync_update()
+
+    def _sync_update(self) -> None:
+        """Keep the update button visible only while an update is available."""
+        self.update_btn.set_visible(
+            self._update_available and not self._select_mode
+        )

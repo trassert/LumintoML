@@ -119,18 +119,6 @@ class InstancePage(Gtk.Box):
         self.state_row.add_prefix(self.state_icon)
         self.state_row.add_suffix(self.state_label)
 
-        self.progress_spinner = Adw.Spinner(
-            width_request=config.cfg.layout.spinner_size,
-            height_request=config.cfg.layout.spinner_size,
-        )
-        self.progress_bar = Gtk.ProgressBar(
-            valign=Gtk.Align.CENTER,
-            width_request=config.cfg.layout.progress_width,
-        )
-        self.progress_row = Adw.ActionRow(visible=False)
-        self.progress_row.add_prefix(self.progress_spinner)
-        self.progress_row.add_suffix(self.progress_bar)
-
         self.mods_row = Adw.ExpanderRow(title=i18n.cfg.mods, visible=False)
         self.mods_row.set_icon_name(config.cfg.icons.mod)
         self.mods_menu_btn = self._build_menu(mods_section)
@@ -195,7 +183,6 @@ class InstancePage(Gtk.Box):
         group = Adw.PreferencesGroup()
         group.add(self.version_row)
         group.add(self.state_row)
-        group.add(self.progress_row)
         group.add(self.mods_row)
         group.add(self.resourcepacks_row)
         self.append(self.switcher)
@@ -399,17 +386,6 @@ class InstancePage(Gtk.Box):
         self.state_label.remove_css_class("success")
         if installed and not loading:
             self.state_label.add_css_class("success")
-
-    def set_progress(self, label: str, current: int, total: int) -> None:
-        """Show progress of a content operation."""
-        self.progress_row.set_visible(True)
-        text = f"{label} {current}/{total}" if total else label
-        self.progress_row.set_title(text)
-        self.progress_bar.set_fraction(current / total if total else 0.0)
-
-    def clear_progress(self) -> None:
-        """Hide the content operation progress row."""
-        self.progress_row.set_visible(False)
 
     def set_update_available(self, section: str, filenames: set[str]) -> None:
         """Store and highlight files that have available updates."""

@@ -126,6 +126,12 @@ class ModrinthService:
                 return None
             raise
 
+    def version(self, version_id: str) -> dict:
+        """Fetch a specific version by ID."""
+        return self._get(
+            config.cfg.modrinth.paths.version.format(version=version_id)
+        )
+
     def latest_version(
         self,
         project_id: str,
@@ -148,19 +154,17 @@ class ModrinthService:
         loader: str | None,
         game_version: str | None,
         directory: Path,
-    ) -> tuple[Path, str]:
-        """Download the latest compatible version and return its path and ID."""
+    ) -> tuple[Path, dict]:
+        """Download the latest compatible version and return path and data."""
         version_data = self.latest_version(project_id, loader, game_version)
         path = self.download_version(version_data, directory)
-        return path, version_data["id"]
+        return path, version_data
 
     def download_modpack_version(
         self, version_id: str, directory: Path
     ) -> Path:
         """Download a specific modpack version file."""
-        version_data = self._get(
-            config.cfg.modrinth.paths.version.format(version=version_id)
-        )
+        version_data = self.version(version_id)
         return self._download_file(self._primary_file(version_data), directory)
 
     def read_modpack_index(self, mrpack: Path) -> dict:

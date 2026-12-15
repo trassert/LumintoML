@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from gi.repository import GLib
-
 from modules import config, i18n
+from modules.update_dialog import UpdateDialog
 from modules.utils import confirm_destructive, run_async
 
 if TYPE_CHECKING:
@@ -26,8 +25,6 @@ class ContentActions:
         selected_version: Callable[[], str | None],
         on_changed: Callable[[], None],
         toast: Callable[[str], None],
-        progress: Callable[[str, int, int], None],
-        progress_done: Callable[[], None],
         updates_checked: Callable[[str, set[str]], None],
         updated_item: Callable[[str, str], None],
     ):
@@ -37,8 +34,6 @@ class ContentActions:
         self.selected_version = selected_version
         self.on_changed = on_changed
         self.toast = toast
-        self.progress = progress
-        self.progress_done = progress_done
         self.updates_checked = updates_checked
         self.updated_item = updated_item
 
@@ -57,76 +52,43 @@ class ContentActions:
         return profile, None, None
 
     def check_updates(self, section: str) -> None:
-        """Check a content section and highlight available updates."""
-        context = self._update_context(section)
-        if not context:
-            return
-        profile, loader, version = context
-        label = i18n.cfg.checking_updates
-        self.progress(label, 0, 0)
-
-        def report(current: int, total: int) -> None:
-            GLib.idle_add(self.progress, label, current, total)
-
-        run_async(
-            lambda: self.service.content.check_updates(
-                profile, section, loader, version, report
-            ),
-            lambda outdated, error: self._checked(section, outdated, error),
-        )
-
-    def _checked(
-        self,
-        section: str,
-        outdated: set[str] | None,
-        error: Exception | None,
-    ) -> None:
-        """Report the update check result."""
-        self.progress_done()
-        if error:
-            self.toast(i18n.t("check_failed", error=error))
-            return
-        outdated = outdated or set()
-        self.updates_checked(section, outdated)
-        self.toast(
-            i18n.t("updates_found", count=len(outdated))
-            if outdated
-            else i18n.cfg.no_updates
-        )
+        """Open the update dialog to check available updates."""
+        self._open_update_dialog(section)
 
     def update_all(self, section: str) -> None:
-        """Update every compatible file in a content section."""
+        """Open the update dialog to check and apply all updates."""
+        self._open_update_dialog(section)
+
+    def _open_update_dialog(self, section: str) -> None:
+        """Create and present the modal update dialog."""
         context = self._update_context(section)
         if not context:
             return
         profile, loader, version = context
-        label = i18n.cfg.updating_content
-        self.progress(label, 0, 0)
+        UpdateDialog(
+            self.parent,
+            self.service,
+            profile,
+            section,
+            loader,
+            version,
+            self.updates_checked,
+            lambda count, error: self._dialog_finished(section, count, error),
+        ).present()
 
-        def report(current: int, total: int) -> None:
-            GLib.idle_add(self.progress, label, current, total)
-
-        run_async(
-            lambda: self.service.content.update_all(
-                profile, section, loader, version, report
-            ),
-            lambda count, error: self._all_updated(section, count, error),
-        )
-
-    def _all_updated(
+    def _dialog_finished(
         self,
         section: str,
-        count: int | None,
+        count: int,
         error: Exception | None,
     ) -> None:
-        """Report the bulk update result."""
-        self.progress_done()
+        """Refresh content and report the dialog update result."""
         self.on_changed()
         self.updates_checked(section, set())
         if error:
             self.toast(i18n.t("update_failed", error=error))
             return
-        self.toast(i18n.t("updated_count", count=count or 0))
+        self.toast(i18n.t("updated_count", count=count))
 
     def toggle_mod(self, filename: str) -> None:
         """Toggle a mod file of the current profile."""

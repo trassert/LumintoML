@@ -42,10 +42,16 @@ selected_enabled: Selected items enabled
 selected_disabled: Selected items disabled
 checking_updates: Checking updates…
 updating_content: Updating content…
-updates_found: "Updates found: {count}"
 no_updates: All content is up to date
 check_failed: "Update check failed: {error}"
 updated_count: "Updated: {count}"
+updates_title_mods: Mod updates
+updates_title_resourcepacks: Resource pack updates
+updates_heading_mods: "The following mods will be updated:"
+updates_heading_resourcepacks: "The following resource packs will be updated:"
+version_change: "{old} → {new}"
+continue_update: Continue
+close: Close
 delete_resourcepack_body: "Delete “{filename}” from the resourcepacks folder?"
 resourcepack_deleted: "Resource pack “{filename}” deleted"
 browse_resourcepacks: Browse Resource Packs

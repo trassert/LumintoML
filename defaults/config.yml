@@ -57,8 +57,9 @@ layout:
   settings_height: 300
   search_width: 520
   search_height: 640
+  update_width: 480
+  update_height: 420
   group_spacing: 12
-  progress_width: 140
   row_spacing: 8
   list_spacing: 4
   render_batch_size: 10
@@ -100,6 +101,7 @@ content:
     resourcepacks: resourcepacks
   project_key: project_id
   version_key: version_id
+  version_number_key: version_number
 
 mrpack:
   dependencies: dependencies

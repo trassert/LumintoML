@@ -6,7 +6,7 @@ import hashlib
 import json
 from typing import TYPE_CHECKING
 
-from modules import config
+from modules import config, i18n
 from modules.modrinth import ModrinthError, ModrinthFileNotFound
 from modules.utils_mod import (
     extract_mod_metadata,
@@ -174,7 +174,7 @@ class ContentManager:
         self, profile: str, project_id: str, loader: str, version: str
     ) -> Path:
         """Download a mod from Modrinth for a profile."""
-        path, version_id = self.modrinth.download(
+        path, version_data = self.modrinth.download(
             project_id,
             loader,
             version,
@@ -185,7 +185,8 @@ class ContentManager:
             config.cfg.content.sections.mods,
             path.name,
             project_id,
-            version_id,
+            version_data["id"],
+            version_data.get("version_number"),
         )
         self._invalidate()
         return path
@@ -194,7 +195,7 @@ class ContentManager:
         self, profile: str, project_id: str, title: str | None = None
     ) -> Path:
         """Download a resource pack from Modrinth for a profile."""
-        path, version_id = self.modrinth.download(
+        path, version_data = self.modrinth.download(
             project_id,
             None,
             None,
@@ -205,73 +206,95 @@ class ContentManager:
             config.cfg.content.sections.resourcepacks,
             path.name,
             project_id,
-            version_id,
+            version_data["id"],
+            version_data.get("version_number"),
         )
         self._invalidate()
         if title:
             self._set_rp_title(profile, path.name, title)
         return path
 
-    def check_updates(
+    def updates(
         self,
         profile: str,
         section: str,
         loader: str | None = None,
         game_version: str | None = None,
         progress: Callable[[int, int], None] | None = None,
-    ) -> set[str]:
-        """Return base names of content files with newer compatible versions."""
+    ) -> list[dict]:
+        """Return details of content files with newer compatible versions."""
         directory, _, list_items = self._section(section)
         items = list(list_items(profile))
         total = len(items)
         if progress:
             progress(0, total)
         disabled_ext = config.cfg.files.disabled_ext
-        outdated = set()
+        result = []
         for index, item in enumerate(items, 1):
             filename = item["filename"]
             path = self._directory(profile, directory) / filename
             try:
-                project_id, version_id = self._resolve_source(
+                project_id, version_id, version_number = self._resolve_source(
                     profile, section, path, filename
                 )
-                if project_id:
+                if project_id and version_id:
                     latest = self.modrinth.latest_version(
                         project_id, loader, game_version
                     )
                     if latest["id"] != version_id:
-                        outdated.add(filename.removesuffix(disabled_ext))
+                        old_version = version_number or self._version_number(
+                            version_id
+                        )
+                        result.append(
+                            {
+                                "filename": filename,
+                                "base": filename.removesuffix(disabled_ext),
+                                "title": item["title"],
+                                "old_version": old_version,
+                                "new_version": latest.get(
+                                    "version_number", latest["id"]
+                                ),
+                                "version_data": latest,
+                            }
+                        )
             except (ModrinthError, ModrinthFileNotFound):
                 pass
             finally:
                 if progress:
                     progress(index, total)
-        return outdated
+        return result
 
-    def update_all(
+    def _version_number(self, version_id: str | None) -> str:
+        """Resolve a human-readable version number for a version ID."""
+        if not version_id:
+            return i18n.cfg.unknown
+        try:
+            data = self.modrinth.version(version_id)
+        except Exception:
+            return version_id
+        return data.get("version_number", version_id)
+
+    def update_entries(
         self,
         profile: str,
         section: str,
-        loader: str | None = None,
-        game_version: str | None = None,
+        entries: list[dict],
         progress: Callable[[int, int], None] | None = None,
     ) -> int:
-        """Update every compatible content file and return the update count."""
-        directory, _, list_items = self._section(section)
-        items = list(list_items(profile))
-        total = len(items)
+        """Update the listed content entries and return the update count."""
+        directory, _, _ = self._section(section)
+        total = len(entries)
         if progress:
             progress(0, total)
         updated = 0
-        for index, item in enumerate(items, 1):
+        for index, entry in enumerate(entries, 1):
             try:
                 changed = self._update(
                     profile,
                     section,
                     directory,
-                    item["filename"],
-                    loader,
-                    game_version,
+                    entry["filename"],
+                    version_data=entry["version_data"],
                 )
                 if changed is not None:
                     updated += 1
@@ -362,18 +385,20 @@ class ContentManager:
         filename: str,
         loader: str | None = None,
         game_version: str | None = None,
+        version_data: dict | None = None,
     ) -> str | None:
         """Replace outdated content with its latest compatible file."""
         directory_path = self._directory(profile, directory)
         old_path = directory_path / filename
-        project_id, version_id = self._resolve_source(
+        project_id, version_id, _ = self._resolve_source(
             profile, section, old_path, filename
         )
-        if not project_id:
+        if not project_id or not version_id:
             return None
-        version_data = self.modrinth.latest_version(
-            project_id, loader, game_version
-        )
+        if version_data is None:
+            version_data = self.modrinth.latest_version(
+                project_id, loader, game_version
+            )
         if version_data["id"] == version_id:
             return None
 
@@ -394,6 +419,7 @@ class ContentManager:
             new_path.name,
             project_id,
             version_data["id"],
+            version_data.get("version_number"),
         )
         self._invalidate()
         return new_path.name
@@ -433,14 +459,19 @@ class ContentManager:
         section: str,
         path: Path,
         filename: str,
-    ) -> tuple[str | None, str | None]:
+    ) -> tuple[str | None, str | None, str | None]:
         """Return indexed source or identify the file on Modrinth by hash."""
         source = self._source(profile, section, filename)
         project_id = source.get(config.cfg.content.project_key)
-        if project_id:
-            return project_id, source.get(config.cfg.content.version_key)
+        version_id = source.get(config.cfg.content.version_key)
+        if project_id and version_id:
+            return (
+                project_id,
+                version_id,
+                source.get(config.cfg.content.version_number_key),
+            )
         if not path.exists():
-            return None, None
+            return None, None, None
         with path.open("rb") as archive:
             digest = hashlib.file_digest(
                 archive, config.cfg.modrinth.file_hash_algorithm
@@ -450,9 +481,17 @@ class ContentManager:
             raise ModrinthFileNotFound(filename)
         project_id = version_data.get("project_id")
         version_id = version_data.get("id")
+        version_number = version_data.get("version_number")
         if project_id and version_id:
-            self._record(profile, section, filename, project_id, version_id)
-        return project_id, version_id
+            self._record(
+                profile,
+                section,
+                filename,
+                project_id,
+                version_id,
+                version_number,
+            )
+        return project_id, version_id, version_number
 
     def _record(
         self,
@@ -461,14 +500,18 @@ class ContentManager:
         filename: str,
         project_id: str,
         version_id: str,
+        version_number: str | None = None,
     ) -> None:
         """Record the Modrinth source of an installed content file."""
         index = self._index(profile)
         base = filename.removesuffix(config.cfg.files.disabled_ext)
-        index.setdefault(section, {})[base] = {
+        source = {
             config.cfg.content.project_key: project_id,
             config.cfg.content.version_key: version_id,
         }
+        if version_number:
+            source[config.cfg.content.version_number_key] = version_number
+        index.setdefault(section, {})[base] = source
         self._write_index(profile, index)
 
     def _forget_source(self, profile: str, section: str, filename: str) -> None:

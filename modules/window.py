@@ -72,10 +72,6 @@ class LauncherWindow(Adw.ApplicationWindow):
             lambda: self.page.version,
             self.refresh_state,
             self.toast,
-            lambda label, current, total: self.page.set_progress(
-                label, current, total
-            ),
-            lambda: self.page.clear_progress(),
             lambda section, names: self.page.set_update_available(
                 section, names
             ),
