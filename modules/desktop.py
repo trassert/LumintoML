@@ -20,8 +20,11 @@ class DesktopEntry:
             / config.cfg.files.applications_dir
             / f"{config.cfg.app.id}.desktop"
         )
-        content = self.entry()
         try:
+            if AppInfo().source == "deb":
+                target.unlink(missing_ok=True)
+                return
+            content = self.entry()
             if (
                 target.exists()
                 and target.read_text(encoding="utf-8") == content
@@ -33,30 +36,16 @@ class DesktopEntry:
             pass
 
     def entry(self) -> str:
-        if AppInfo().source == "deb":
-            executable = config.cfg.app.command
-            icon = config.cfg.app.id
-            path = None
-        else:
-            executable = (
-                f"{self.executable} "
-                f"{(self.repo / config.cfg.files.entry).resolve()}"
-            )
-            icon = (self.repo / config.cfg.files.launcher_icon).resolve()
-            path = self.repo
+        icon = (self.repo / config.cfg.files.launcher_icon).resolve()
+        main = (self.repo / config.cfg.files.entry).resolve()
         lines = [
             "[Desktop Entry]",
             "Type=Application",
             f"Name={config.cfg.app.name}",
-            f"Exec={executable}",
+            f"Exec={self.executable} {main}",
+            f"Path={self.repo}",
+            f"Icon={icon}",
+            "Terminal=false",
+            "Categories=Game;",
         ]
-        if path:
-            lines.append(f"Path={path}")
-        lines.extend(
-            [
-                f"Icon={icon}",
-                "Terminal=false",
-                "Categories=Game;",
-            ]
-        )
         return "\n".join(lines) + "\n"
