@@ -83,32 +83,49 @@ class ProfileService:
             config.cfg.files.profile_icon
         ).write_bytes(data)
 
-    def _loader_path(self, profile: str) -> Path:
-        """Return the loader metadata path of a profile."""
+    def _meta_path(self, profile: str) -> Path:
+        """Return the metadata path of a profile."""
         return self.directory(profile) / config.cfg.files.loader_meta
+
+    def _meta(self, profile: str | None) -> dict:
+        """Read the metadata of a profile."""
+        if not profile:
+            return {}
+        path = self._meta_path(profile)
+        if not path.exists():
+            return {}
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def _set_meta(self, profile: str | None, key: str, value: object) -> None:
+        """Save one metadata field of a profile."""
+        if not profile:
+            return
+        data = self._meta(profile)
+        data[key] = value
+        self._meta_path(profile).write_text(json.dumps(data), encoding="utf-8")
 
     def loader(self, profile: str | None) -> str:
         """Return the saved loader of a profile."""
-        if not profile:
-            return config.cfg.loaders.vanilla
-        path = self._loader_path(profile)
-        if not path.exists():
-            return config.cfg.loaders.vanilla
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return config.cfg.loaders.vanilla
-        return data.get(
+        return self._meta(profile).get(
             config.cfg.minecraft.loader_key, config.cfg.loaders.vanilla
         )
 
     def set_loader(self, profile: str | None, loader: str) -> None:
         """Save the loader of a profile."""
-        if profile:
-            self._loader_path(profile).write_text(
-                json.dumps({config.cfg.minecraft.loader_key: loader}),
-                encoding="utf-8",
-            )
+        self._set_meta(profile, config.cfg.minecraft.loader_key, loader)
+
+    def version(self, profile: str | None) -> str | None:
+        """Return the saved Minecraft version of a profile."""
+        return self._meta(profile).get(config.cfg.minecraft.profile_version_key)
+
+    def set_version(self, profile: str | None, version: str) -> None:
+        """Save the Minecraft version of a profile."""
+        self._set_meta(
+            profile, config.cfg.minecraft.profile_version_key, version
+        )
 
 
 class MinecraftService:

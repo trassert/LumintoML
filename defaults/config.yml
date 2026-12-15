@@ -79,6 +79,7 @@ loaders:
 minecraft:
   release_type: release
   loader_key: loader
+  profile_version_key: version
   game_version_key: gameVersion
   inherits_from_key: inheritsFrom
   version_meta_suffix: .json

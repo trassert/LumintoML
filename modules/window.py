@@ -52,7 +52,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.service = service
         self.busy = False
         self.installed_ids: set[str] = set()
-        self.preferred_version: str | None = None
         self.loader_version: str | None = None
         self._sidebar_pinned = True
         self.settings_dialog: SettingsDialog | None = None
@@ -253,18 +252,25 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.refresh_state()
 
     def on_profile_changed(self) -> None:
-        """Restore the saved loader of the selected profile."""
+        """Restore the saved loader and version of the selected profile."""
         self.page.collapse_content()
         profile = self.profiles.selected()
         loader = self.service.profiles.loader(profile)
         if profile and loader != self.page.loader:
             self.page.set_loader(loader)
         else:
+            self.page.select_version(
+                self.service.profiles.version(profile),
+                self.service.installed(profile),
+            )
             self.refresh_state()
 
     def on_version_changed(self) -> None:
-        """Refresh the instance after a version selection."""
+        """Save and refresh the version selected for the profile."""
         self.refresh_state()
+        profile = self.profiles.selected()
+        if profile and self.page.version:
+            self.service.profiles.set_version(profile, self.page.version)
 
     def on_loader_changed_ui(self) -> None:
         """Persist the loader and reload available versions."""
@@ -293,8 +299,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.page.set_state(None, None, False, loading=False)
             self.toast(i18n.t("could_not_load_versions", error=error))
             return
+        profile = self.profiles.selected()
+        self.installed_ids = self.service.installed(profile)
         self.page.set_versions(
-            loader, versions or [], self.preferred_version, self.installed_ids
+            loader,
+            versions or [],
+            self.service.profiles.version(profile),
+            self.installed_ids,
         )
         self.refresh_state()
 
@@ -370,11 +381,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.toast(i18n.t("profile_created", name=name))
 
     def _on_modpack_created(
-        self, profile_name: str, minecraft_version: str | None
+        self, profile_name: str, _minecraft_version: str | None
     ) -> None:
         """Select and announce a profile created from a modpack."""
-        if minecraft_version:
-            self.preferred_version = minecraft_version
         self.reload_profiles(profile_name)
         self.toast(i18n.t("profile_created_modpack", name=profile_name))
 
@@ -432,8 +441,10 @@ class LauncherWindow(Adw.ApplicationWindow):
             )
 
     def _installed(self, _install_id: str) -> None:
-        """Remember the installed version after a successful install."""
-        self.preferred_version = self.page.version
+        """Remember the installed version for the current profile."""
+        profile = self.profiles.selected()
+        if profile and self.page.version:
+            self.service.profiles.set_version(profile, self.page.version)
 
     def play_clicked(self) -> None:
         """Launch the selected instance."""

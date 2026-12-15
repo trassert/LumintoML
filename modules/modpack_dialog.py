@@ -263,6 +263,8 @@ class ModpackDialog(_ModrinthSearchBase):
                 config.cfg.loaders.vanilla,
             )
             self.service.profiles.set_loader(safe_name, detected_loader)
+            if minecraft_version:
+                self.service.profiles.set_version(safe_name, minecraft_version)
             if icon_url:
                 with contextlib.suppress(Exception):
                     icon = self.modrinth.fetch(icon_url)

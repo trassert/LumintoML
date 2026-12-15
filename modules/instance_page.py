@@ -48,6 +48,7 @@ class InstancePage(Gtk.Box):
         self.loader = config.cfg.loaders.vanilla
         self.version: str | None = None
         self.install_id: str | None = None
+        self._syncing_versions = False
         self.on_loader_changed = on_loader_changed
         self.on_version_changed = on_version_changed
         self.on_add_mod = on_add_mod
@@ -105,7 +106,7 @@ class InstancePage(Gtk.Box):
         self.version_row.set_enable_search(True)
         self.version_row.set_sensitive(False)
         self.version_row.connect(
-            "notify::selected", lambda *_: self.on_version_changed()
+            "notify::selected", lambda *_: self._version_selected()
         )
 
         self.state_icon = Gtk.Image.new_from_icon_name(
@@ -328,6 +329,26 @@ class InstancePage(Gtk.Box):
         )
         self.on_loader_changed()
 
+    def _version_selected(self) -> None:
+        """Forward user version selections to the window."""
+        if not self._syncing_versions:
+            self.on_version_changed()
+
+    def _select_index(
+        self,
+        versions: list[str],
+        preferred: str | None,
+        installed_ids: set[str] | None,
+    ) -> int:
+        """Pick a version index preferring saved, then installed choices."""
+        if preferred and preferred in versions:
+            return versions.index(preferred)
+        if installed_ids:
+            for index, version in enumerate(versions):
+                if version in installed_ids:
+                    return index
+        return 0
+
     def set_versions(
         self,
         loader: str,
@@ -338,20 +359,32 @@ class InstancePage(Gtk.Box):
         """Populate the version selector."""
         if loader != self.loader:
             return
+        self._syncing_versions = True
         self.version_row.set_model(Gtk.StringList.new(versions))
         self.version_row.set_sensitive(bool(versions))
         if versions:
-            if preferred and preferred in versions:
-                index = versions.index(preferred)
-            elif installed_ids and (
-                matches := [
-                    version for version in versions if version in installed_ids
-                ]
-            ):
-                index = versions.index(matches[0])
-            else:
-                index = 0
-            self.version_row.set_selected(index)
+            self.version_row.set_selected(
+                self._select_index(versions, preferred, installed_ids)
+            )
+        self._syncing_versions = False
+
+    def select_version(
+        self,
+        preferred: str | None,
+        installed_ids: set[str] | None = None,
+    ) -> None:
+        """Select the saved version without rebuilding the model."""
+        model = self.version_row.get_model()
+        if not model or model.get_n_items() == 0:
+            return
+        versions = [
+            model.get_string(index) for index in range(model.get_n_items())
+        ]
+        self._syncing_versions = True
+        self.version_row.set_selected(
+            self._select_index(versions, preferred, installed_ids)
+        )
+        self._syncing_versions = False
 
     def set_state(
         self,
