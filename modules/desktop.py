@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from . import config
+from .app_info import AppInfo
 
 
 class DesktopEntry:
@@ -32,16 +33,30 @@ class DesktopEntry:
             pass
 
     def entry(self) -> str:
-        icon = (self.repo / config.cfg.files.launcher_icon).resolve()
-        main = (self.repo / config.cfg.files.entry).resolve()
+        if AppInfo().source == "deb":
+            executable = config.cfg.app.command
+            icon = config.cfg.app.id
+            path = None
+        else:
+            executable = (
+                f"{self.executable} "
+                f"{(self.repo / config.cfg.files.entry).resolve()}"
+            )
+            icon = (self.repo / config.cfg.files.launcher_icon).resolve()
+            path = self.repo
         lines = [
             "[Desktop Entry]",
             "Type=Application",
             f"Name={config.cfg.app.name}",
-            f"Exec={self.executable} {main}",
-            f"Path={self.repo}",
-            f"Icon={icon}",
-            "Terminal=false",
-            "Categories=Game;",
+            f"Exec={executable}",
         ]
+        if path:
+            lines.append(f"Path={path}")
+        lines.extend(
+            [
+                f"Icon={icon}",
+                "Terminal=false",
+                "Categories=Game;",
+            ]
+        )
         return "\n".join(lines) + "\n"
