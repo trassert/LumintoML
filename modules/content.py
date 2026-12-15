@@ -73,10 +73,10 @@ class ContentManager:
         path = self._directory(profile, directory)
         if not path.is_dir():
             return []
-        cache_key = (profile, path.stat().st_mtime)
-        cached = self._cache.get(cache_name)
-        if cached and cached["key"] == cache_key:
-            return cached["data"]
+        cache_key = (cache_name, profile, path.stat().st_mtime)
+        cached = self._cache.get(cache_key)
+        if cached:
+            return cached
 
         disabled_ext = config.cfg.files.disabled_ext
         result = []
@@ -96,7 +96,7 @@ class ContentManager:
                 }
             )
         result.sort(key=lambda item: item["title"].lower())
-        self._cache[cache_name] = {"key": cache_key, "data": result}
+        self._cache[cache_key] = result
         return result
 
     def toggle_mod(self, profile: str, filename: str) -> None:
