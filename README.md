@@ -23,6 +23,4 @@ Updates are installed with `sudo apt upgrade`.
 - [x] Profiles - allows you to easily manage multiple installations of Minecraft at once.
 - [x] Popular mod loaders: Fabric, Forge, Neoforge, Vanilla
 - [x] Download mods, modpacks, resourcepacks from Modrinth
-- [x] Enable, disable, delete mods & resourcepacks
-- [x] Check and update all mods & resourcepacks from Modrinth with progress
-- [x] Bulk enable, disable and delete mods & resourcepacks
+- [x] Enable, disable, delete, update mods & resourcepacks
