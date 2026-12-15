@@ -34,6 +34,7 @@ class ContentRow:
         on_select: Callable[[str, bool], None],
     ):
         self.filename = item["filename"]
+        self.title = item["title"]
         self._select_mode = False
         self._update_available = False
         self.row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
@@ -98,6 +99,14 @@ class ContentRow:
         self.check.handler_block(self._check_handler)
         self.check.set_active(selected)
         self.check.handler_unblock(self._check_handler)
+
+    def set_compatibility(
+        self, supported_version: str | None, tooltip: str | None
+    ) -> None:
+        """Show a warning when the file does not support the selected version."""
+        title = GLib.markup_escape_text(self.title)
+        self.row.set_title(f"{title} ❗" if supported_version else title)
+        self.row.set_tooltip_text(tooltip if supported_version else None)
 
     def set_update_available(self, available: bool) -> None:
         """Show and highlight the update button when a newer version exists."""

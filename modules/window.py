@@ -53,6 +53,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.busy = False
         self.installed_ids: set[str] = set()
         self.loader_version: str | None = None
+        self._compatibility_key: tuple | None = None
         self._sidebar_pinned = True
         self.settings_dialog: SettingsDialog | None = None
         self.profile_actions = ProfileActions(self, self.service)
@@ -344,16 +345,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             ready,
             loading=not self.page.version_row.get_sensitive(),
         )
-        self.page.set_mods(
-            profile,
-            self.service.content.mods(profile),
-            self.content_actions.toggle_mod,
-        )
+        mods = self.service.content.mods(profile)
+        resourcepacks = self.service.content.resourcepacks(profile)
+        self.page.set_mods(profile, mods, self.content_actions.toggle_mod)
         self.page.set_resourcepacks(
-            profile,
-            self.service.content.resourcepacks(profile),
-            self.content_actions.toggle_resourcepack,
+            profile, resourcepacks, self.content_actions.toggle_resourcepack
         )
+        self._check_compatibility(profile, version, mods, resourcepacks)
         self.actions.folder.set_sensitive(bool(profile))
         self.actions.set_ready(ready)
         self.actions.install.set_sensitive(
@@ -362,6 +360,62 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.actions.play.set_sensitive(ready and not self.busy)
         self.page.switcher.set_sensitive(not self.busy)
         self.page.version_row.set_sensitive(bool(version) and not self.busy)
+
+    def _check_compatibility(
+        self,
+        profile: str | None,
+        version: str | None,
+        mods: list[dict],
+        resourcepacks: list[dict],
+    ) -> None:
+        """Check content compatibility when the profile or version changes."""
+        if not profile or not version:
+            self._compatibility_key = None
+            for section in (
+                config.cfg.content.sections.mods,
+                config.cfg.content.sections.resourcepacks,
+            ):
+                self.page.set_incompatibilities(section, {})
+            return
+        sections = {
+            config.cfg.content.sections.mods: mods,
+            config.cfg.content.sections.resourcepacks: resourcepacks,
+        }
+        key = (
+            profile,
+            version,
+            *(
+                tuple(
+                    (item["filename"], item.get("version_id")) for item in items
+                )
+                for items in sections.values()
+            ),
+        )
+        if key == self._compatibility_key:
+            return
+        self._compatibility_key = key
+        for section in sections:
+            self.page.set_incompatibilities(section, {})
+        run_async(
+            lambda: {
+                section: self.service.content.incompatibilities(
+                    profile, section, version
+                )
+                for section in sections
+            },
+            lambda result, error: self._compatibilities_loaded(
+                key, result, error
+            ),
+        )
+
+    def _compatibilities_loaded(
+        self, key: tuple, result: dict | None, error: Exception | None
+    ) -> None:
+        """Apply compatibility results if they still match the active profile."""
+        if error or key != self._compatibility_key or result is None:
+            return
+        for section, incompatibilities in result.items():
+            self.page.set_incompatibilities(section, incompatibilities)
 
     def set_busy(self, busy: bool, with_progress: bool = False) -> None:
         """Toggle the busy state of the window."""

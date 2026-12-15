@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import minecraft_launcher_lib as mcl
@@ -136,6 +138,9 @@ class MinecraftService:
         self.profiles = ProfileService(root)
         self.content = ContentManager(self.profiles, self.modrinth)
         self._installed_cache: dict = {}
+        self._versions_cache: dict[str, list[str]] = {}
+        self._release_versions_cache: list[str] | None = None
+        self._versions_lock = threading.Lock()
 
     @classmethod
     def default_root(cls) -> Path:
@@ -161,19 +166,45 @@ class MinecraftService:
         return result
 
     def versions_for(self, loader: str) -> list[str]:
-        """Return release versions available for a loader."""
-        release_type = config.cfg.minecraft.release_type
-        releases = [
-            version["id"]
-            for version in mcl.utils.get_version_list()
-            if version.get("type") == release_type
-        ]
-        if loader == config.cfg.loaders.vanilla:
-            return releases
-        supported = set(
-            mcl.mod_loader.get_mod_loader(loader).get_minecraft_versions(True)
-        )
-        return [version for version in releases if version in supported]
+        """Return cached release versions available for a loader."""
+        with self._versions_lock:
+            if loader in self._versions_cache:
+                return self._versions_cache[loader]
+            with ThreadPoolExecutor(
+                max_workers=config.cfg.content.versions_workers
+            ) as executor:
+                releases_future = executor.submit(self._release_versions)
+                supported_future = (
+                    None
+                    if loader == config.cfg.loaders.vanilla
+                    else executor.submit(
+                        mcl.mod_loader.get_mod_loader(
+                            loader
+                        ).get_minecraft_versions,
+                        True,
+                    )
+                )
+                releases = releases_future.result()
+                if supported_future is None:
+                    versions = releases
+                else:
+                    supported = supported_future.result()
+                    versions = [
+                        version for version in releases if version in supported
+                    ]
+            self._versions_cache[loader] = versions
+            return versions
+
+    def _release_versions(self) -> list[str]:
+        """Return release versions from the launcher manifest."""
+        if self._release_versions_cache is None:
+            release_type = config.cfg.minecraft.release_type
+            self._release_versions_cache = [
+                version["id"]
+                for version in mcl.utils.get_version_list()
+                if version.get("type") == release_type
+            ]
+        return self._release_versions_cache
 
     def _matches_loader(self, loader: str, version_id: str) -> bool:
         """Return whether a version ID belongs to the given loader."""

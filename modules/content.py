@@ -30,6 +30,7 @@ class ContentManager:
         self.profiles = profiles
         self.modrinth = modrinth
         self._cache: dict[str, dict] = {}
+        self._version_cache: dict[str, list[str]] = {}
         self._index_lock = threading.RLock()
 
     def mods(self, profile: str | None) -> list[dict]:
@@ -58,6 +59,79 @@ class ContentManager:
             extract_resourcepack_metadata,
             title,
         )
+
+    def incompatibilities(
+        self, profile: str, section: str, game_version: str
+    ) -> dict[str, str]:
+        """Return files that do not support the selected game version."""
+        directory, _, list_items = self._section(section)
+        items = list_items(profile)
+        workers = max(1, min(config.cfg.content.check_workers, len(items)))
+        if not items:
+            return {}
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            results = executor.map(
+                lambda item: self._incompatibility(
+                    profile, section, directory, item, game_version
+                ),
+                items,
+            )
+            return dict(result for result in results if result)
+
+    def _incompatibility(
+        self,
+        profile: str,
+        section: str,
+        directory: str,
+        item: dict,
+        game_version: str,
+    ) -> tuple[str, str] | None:
+        """Return the closest supported version for one incompatible file."""
+        try:
+            filename = item["filename"]
+            path = self._directory(profile, directory) / filename
+            _, version_id, _ = self._resolve_source(
+                profile, section, path, filename
+            )
+            if not version_id:
+                return None
+            with self._index_lock:
+                supported = self._version_cache.get(version_id)
+            if supported is None:
+                version_data = self.modrinth.version(version_id)
+                supported = version_data.get("game_versions") or []
+                with self._index_lock:
+                    self._version_cache[version_id] = supported
+            if not supported or game_version in supported:
+                return None
+            supported.sort(key=self._version_key)
+            current_key = self._version_key(game_version)
+            version_keys = [self._version_key(version) for version in supported]
+            if current_key > version_keys[-1]:
+                compatible = supported[-1]
+            elif current_key < version_keys[0]:
+                compatible = supported[0]
+            else:
+                compatible = max(
+                    (
+                        version
+                        for version, version_key in zip(
+                            supported, version_keys, strict=True
+                        )
+                        if version_key < current_key
+                    ),
+                    key=self._version_key,
+                    default=supported[0],
+                )
+        except Exception:
+            return None
+        else:
+            return filename, compatible
+
+    @staticmethod
+    def _version_key(version: str) -> tuple[int, ...]:
+        """Convert a dotted game version to a comparable numeric tuple."""
+        return tuple(int(part) for part in version.split(".") if part.isdigit())
 
     def _directory(self, profile: str, directory: str) -> Path:
         """Return a content directory of a profile."""

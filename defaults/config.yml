@@ -104,6 +104,7 @@ content:
   version_key: version_id
   version_number_key: version_number
   check_workers: 8
+  versions_workers: 2
 
 mrpack:
   dependencies: dependencies

@@ -82,6 +82,10 @@ class InstancePage(Gtk.Box):
             mods_section: set(),
             rp_section: set(),
         }
+        self._incompatibilities: dict[str, dict[str, str]] = {
+            mods_section: {},
+            rp_section: {},
+        }
         self._syncing_toolbar = False
 
         self.switcher = Adw.ToggleGroup(
@@ -321,6 +325,7 @@ class InstancePage(Gtk.Box):
             toolbar["delete"].set_tooltip_text(i18n.cfg.delete_selected)
             toolbar["cancel"].set_tooltip_text(i18n.cfg.cancel)
             self._sync_toolbar(section)
+            self._apply_section_rows(section)
 
     def _on_loader_changed(self) -> None:
         """React to a loader selection."""
@@ -513,6 +518,13 @@ class InstancePage(Gtk.Box):
         self.exit_selection(section)
         self.on_delete_many(section, filenames)
 
+    def set_incompatibilities(
+        self, section: str, incompatibilities: dict[str, str]
+    ) -> None:
+        """Update compatibility warnings for one content section."""
+        self._incompatibilities[section] = incompatibilities
+        self._apply_section_rows(section)
+
     def collapse_content(self) -> None:
         """Collapse content lists before switching profiles."""
         for source in self._render_sources.values():
@@ -523,6 +535,7 @@ class InstancePage(Gtk.Box):
             self._selection_mode[section] = False
             self._selected[section].clear()
             self._update_available[section].clear()
+            self._incompatibilities[section].clear()
             self._toolbars[section]["row"].set_visible(False)
         self.mods_row.set_expanded(False)
         self.resourcepacks_row.set_expanded(False)
@@ -701,6 +714,19 @@ class InstancePage(Gtk.Box):
             self._base(content_row.filename)
             in self._update_available.get(section, set())
         )
+        supported = self._incompatibilities.get(section, {}).get(
+            content_row.filename
+        )
+        tooltip = (
+            i18n.t(
+                "incompatible_version",
+                supported=supported,
+                current=self.version,
+            )
+            if supported and self.version
+            else None
+        )
+        content_row.set_compatibility(supported, tooltip)
 
     def _apply_section_rows(self, section: str) -> None:
         """Re-apply visual state to rendered rows of a section."""

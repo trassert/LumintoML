@@ -62,6 +62,7 @@ install_resourcepack: Install resource pack
 delete_profile: Delete Profile
 rename_profile: Rename Profile
 loading_versions: Loading versions…
+incompatible_version: "Supports {supported}, you have {current}"
 no_version_available: No version available
 ready_to_play: Ready to play
 not_installed: Not installed
