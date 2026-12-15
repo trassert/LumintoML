@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import TYPE_CHECKING
 
 from modules import config
+from modules.modrinth import ModrinthFileNotFound
 from modules.utils_mod import (
     extract_mod_metadata,
     extract_resourcepack_metadata,
@@ -244,18 +246,19 @@ class ContentManager:
         game_version: str | None = None,
     ) -> str | None:
         """Replace outdated content with its latest compatible file."""
-        source = self._source(profile, section, filename)
-        project_id = source.get(config.cfg.content.project_key)
+        directory_path = self._directory(profile, directory)
+        old_path = directory_path / filename
+        project_id, version_id = self._resolve_source(
+            profile, section, old_path, filename
+        )
         if not project_id:
             return None
         version_data = self.modrinth.latest_version(
             project_id, loader, game_version
         )
-        if version_data["id"] == source.get(config.cfg.content.version_key):
+        if version_data["id"] == version_id:
             return None
 
-        directory_path = self._directory(profile, directory)
-        old_path = directory_path / filename
         old_enabled = not old_path.name.endswith(config.cfg.files.disabled_ext)
         new_path = self.modrinth.download_version(version_data, directory_path)
         if new_path != old_path and old_path.exists():
@@ -305,6 +308,33 @@ class ContentManager:
         """Return the Modrinth source entry of a content file."""
         base = filename.removesuffix(config.cfg.files.disabled_ext)
         return self._index(profile).get(section, {}).get(base, {})
+
+    def _resolve_source(
+        self,
+        profile: str,
+        section: str,
+        path: Path,
+        filename: str,
+    ) -> tuple[str | None, str | None]:
+        """Return indexed source or identify the file on Modrinth by hash."""
+        source = self._source(profile, section, filename)
+        project_id = source.get(config.cfg.content.project_key)
+        if project_id:
+            return project_id, source.get(config.cfg.content.version_key)
+        if not path.exists():
+            return None, None
+        with path.open("rb") as archive:
+            digest = hashlib.file_digest(
+                archive, config.cfg.modrinth.file_hash_algorithm
+            ).hexdigest()
+        version_data = self.modrinth.version_by_hash(digest)
+        if not version_data:
+            raise ModrinthFileNotFound(filename)
+        project_id = version_data.get("project_id")
+        version_id = version_data.get("id")
+        if project_id and version_id:
+            self._record(profile, section, filename, project_id, version_id)
+        return project_id, version_id
 
     def _record(
         self,

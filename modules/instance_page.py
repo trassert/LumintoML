@@ -427,7 +427,7 @@ class InstancePage(Gtk.Box):
             spacing=config.cfg.layout.row_spacing,
             halign=Gtk.Align.END,
         )
-        if item.get("project_id") and on_update:
+        if on_update:
             update_btn = Gtk.Button(
                 icon_name=config.cfg.icons.update_content,
                 tooltip_text=update_tooltip,

@@ -111,6 +111,7 @@ mrpack:
 
 modrinth:
   api_url: "https://api.modrinth.com/v2"
+  file_hash_algorithm: sha1
   search_limit: 20
   user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
   timeout: 10
@@ -126,6 +127,8 @@ modrinth:
     search: search
     versions: "project/{project}/version"
     version: "version/{version}"
+    version_file: "version_file/{hash}"
+  hash_param: algorithm
 
 settings:
   users_key: users

@@ -21,6 +21,13 @@ class ModrinthError(Exception):
         super().__init__(i18n.t("no_compatible_version", project_id=project_id))
 
 
+class ModrinthFileNotFound(Exception):
+    """Raised when a local file cannot be identified on Modrinth."""
+
+    def __init__(self, filename: str) -> None:
+        super().__init__(i18n.t("not_on_modrinth", filename=filename))
+
+
 class ModrinthService:
     """Search and download projects from Modrinth."""
 
@@ -105,6 +112,19 @@ class ModrinthService:
         directory.mkdir(parents=True, exist_ok=True)
         target.write_bytes(self.fetch(file["url"]))
         return target
+
+    def version_by_hash(self, digest: str) -> dict | None:
+        """Identify a version on Modrinth by its file hash."""
+        path = config.cfg.modrinth.paths.version_file.format(hash=digest)
+        params = {
+            config.cfg.modrinth.hash_param: config.cfg.modrinth.file_hash_algorithm
+        }
+        try:
+            return self._get(path, params)
+        except requests.HTTPError as error:
+            if error.response is not None and error.response.status_code == 404:
+                return None
+            raise
 
     def latest_version(
         self,

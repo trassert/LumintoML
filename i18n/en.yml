@@ -25,6 +25,7 @@ update_resourcepack: Update resource pack
 resourcepack_updated: "Resource pack “{filename}” updated"
 up_to_date: "“{filename}” is already up to date"
 update_failed: "Update failed: {error}"
+not_on_modrinth: "Not found on Modrinth: {filename}"
 delete_resourcepack_body: "Delete “{filename}” from the resourcepacks folder?"
 resourcepack_deleted: "Resource pack “{filename}” deleted"
 browse_resourcepacks: Browse Resource Packs
