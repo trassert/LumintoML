@@ -52,6 +52,12 @@ class InstancePage(Gtk.Box):
         self._render_cache: dict[
             tuple[str, str], tuple[tuple, list[Adw.ActionRow]]
         ] = {}
+        self._pending_mods: tuple[str | None, list[dict], Callable] | None = (
+            None
+        )
+        self._pending_resourcepacks: (
+            tuple[str | None, list[dict], Callable] | None
+        ) = None
 
         self.switcher = Adw.ToggleGroup(
             homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER
@@ -105,6 +111,10 @@ class InstancePage(Gtk.Box):
             title=i18n.cfg.resourcepacks, visible=False
         )
         self.resourcepacks_row.set_icon_name(config.cfg.icons.resourcepack)
+        self.mods_row.connect("notify::expanded", self._mods_expanded)
+        self.resourcepacks_row.connect(
+            "notify::expanded", self._resourcepacks_expanded
+        )
         self.add_rp_btn = Gtk.Button(
             icon_name=config.cfg.icons.add,
             tooltip_text=i18n.cfg.add_resourcepack,
@@ -204,15 +214,15 @@ class InstancePage(Gtk.Box):
         if installed and not loading:
             self.state_label.add_css_class("success")
 
-    def set_mods(
-        self,
-        profile: str | None,
-        mods: list[dict],
-        on_toggle: Callable[[str], None],
-    ) -> None:
-        """Render the mod list."""
-        self.mods_row.set_visible(self.loader != config.cfg.loaders.vanilla)
-        if self.mods_row.get_visible():
+    def collapse_content(self) -> None:
+        """Collapse content lists before switching profiles."""
+        self.mods_row.set_expanded(False)
+        self.resourcepacks_row.set_expanded(False)
+
+    def _mods_expanded(self, *_args) -> None:
+        """Render pending mods when the expander is opened."""
+        if self.mods_row.get_expanded() and self._pending_mods:
+            profile, mods, on_toggle = self._pending_mods
             self._render(
                 profile,
                 self.mods_row,
@@ -226,6 +236,43 @@ class InstancePage(Gtk.Box):
                 self.on_delete_mod,
             )
 
+    def _resourcepacks_expanded(self, *_args) -> None:
+        """Render pending resource packs when the expander is opened."""
+        if (
+            self.resourcepacks_row.get_expanded()
+            and self._pending_resourcepacks
+        ):
+            profile, resourcepacks, on_toggle = self._pending_resourcepacks
+            self._render(
+                profile,
+                self.resourcepacks_row,
+                self._resourcepack_rows,
+                resourcepacks,
+                "resourcepacks",
+                config.cfg.icons.resourcepack,
+                i18n.cfg.no_resourcepacks,
+                i18n.cfg.delete_resourcepack,
+                on_toggle,
+                self.on_delete_resourcepack,
+            )
+
+    def set_mods(
+        self,
+        profile: str | None,
+        mods: list[dict],
+        on_toggle: Callable[[str], None],
+    ) -> None:
+        """Render the mod list."""
+        self.mods_row.set_visible(self.loader != config.cfg.loaders.vanilla)
+        self._pending_mods = (profile, mods, on_toggle)
+        self.mods_row.set_subtitle(
+            f"{len(mods)} {i18n.cfg.installed_suffix}"
+            if mods
+            else i18n.cfg.no_mods
+        )
+        if self.mods_row.get_visible() and self.mods_row.get_expanded():
+            self._mods_expanded()
+
     def set_resourcepacks(
         self,
         profile: str | None,
@@ -234,18 +281,14 @@ class InstancePage(Gtk.Box):
     ) -> None:
         """Render the resource pack list."""
         self.resourcepacks_row.set_visible(True)
-        self._render(
-            profile,
-            self.resourcepacks_row,
-            self._resourcepack_rows,
-            resourcepacks,
-            "resourcepacks",
-            config.cfg.icons.resourcepack,
-            i18n.cfg.no_resourcepacks,
-            i18n.cfg.delete_resourcepack,
-            on_toggle,
-            self.on_delete_resourcepack,
+        self._pending_resourcepacks = (profile, resourcepacks, on_toggle)
+        self.resourcepacks_row.set_subtitle(
+            f"{len(resourcepacks)} {i18n.cfg.installed_suffix}"
+            if resourcepacks
+            else i18n.cfg.no_resourcepacks
         )
+        if self.resourcepacks_row.get_expanded():
+            self._resourcepacks_expanded()
 
     def _render(
         self,

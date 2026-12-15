@@ -243,6 +243,7 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def on_profile_changed(self) -> None:
         """Restore the saved loader of the selected profile."""
+        self.page.collapse_content()
         profile = self.profiles.selected()
         loader = self.service.profiles.loader(profile)
         if profile and loader != self.page.loader:
