@@ -15,10 +15,16 @@ mods: Mods
 no_mods: No mods in mods folder
 delete_mod: Delete mod
 delete_mod_heading: Delete Mod
+update_mod: Update mod
+mod_updated: "Mod “{filename}” updated"
 resourcepacks: Resource Packs
 no_resourcepacks: No resource packs in resourcepacks folder
 delete_resourcepack: Delete resource pack
 delete_resourcepack_heading: Delete Resource Pack
+update_resourcepack: Update resource pack
+resourcepack_updated: "Resource pack “{filename}” updated"
+up_to_date: "“{filename}” is already up to date"
+update_failed: "Update failed: {error}"
 delete_resourcepack_body: "Delete “{filename}” from the resourcepacks folder?"
 resourcepack_deleted: "Resource pack “{filename}” deleted"
 browse_resourcepacks: Browse Resource Packs

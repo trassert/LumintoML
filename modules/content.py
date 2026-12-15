@@ -31,7 +31,7 @@ class ContentManager:
         """Return mod files of a profile."""
         return self._list(
             profile,
-            "mods",
+            config.cfg.content.sections.mods,
             config.cfg.files.mods_dir,
             config.cfg.files.mod_ext,
             extract_mod_metadata,
@@ -47,7 +47,7 @@ class ContentManager:
 
         return self._list(
             profile,
-            "resourcepacks",
+            config.cfg.content.sections.resourcepacks,
             config.cfg.files.resourcepacks_dir,
             config.cfg.files.resourcepack_ext,
             extract_resourcepack_metadata,
@@ -61,7 +61,7 @@ class ContentManager:
     def _list(
         self,
         profile: str | None,
-        cache_name: str,
+        section: str,
         directory: str,
         extension: str,
         metadata: Callable[[Path], tuple[str, bytes | None]],
@@ -73,18 +73,20 @@ class ContentManager:
         path = self._directory(profile, directory)
         if not path.is_dir():
             return []
-        cache_key = (cache_name, profile, path.stat().st_mtime)
+        cache_key = (section, profile, path.stat().st_mtime)
         cached = self._cache.get(cache_key)
         if cached:
             return cached
 
         disabled_ext = config.cfg.files.disabled_ext
+        sources = self._index(profile).get(section, {})
         result = []
         for item in path.iterdir():
             enabled = item.name.endswith(extension)
             if not (enabled or item.name.endswith(disabled_ext)):
                 continue
             fallback, icon = metadata(item)
+            source = sources.get(item.name.removesuffix(disabled_ext), {})
             result.append(
                 {
                     "filename": item.name,
@@ -93,11 +95,17 @@ class ContentManager:
                     ),
                     "enabled": enabled,
                     "icon_bytes": icon,
+                    "project_id": source.get(config.cfg.content.project_key),
+                    "version_id": source.get(config.cfg.content.version_key),
                 }
             )
         result.sort(key=lambda item: item["title"].lower())
         self._cache[cache_key] = result
         return result
+
+    def _invalidate(self) -> None:
+        """Drop cached content listings after a change."""
+        self._cache.clear()
 
     def toggle_mod(self, profile: str, filename: str) -> None:
         """Toggle a mod file between enabled and disabled."""
@@ -127,14 +135,19 @@ class ContentManager:
             path.rename(path.with_name(path.name.removesuffix(disabled_ext)))
         elif path.name.endswith(extension):
             path.rename(path.with_name(path.name + disabled_ext))
+        self._invalidate()
 
     def delete_mod(self, profile: str, filename: str) -> None:
         """Delete a mod file from the profile."""
         self._delete(profile, config.cfg.files.mods_dir, filename)
+        self._forget_source(profile, config.cfg.content.sections.mods, filename)
 
     def delete_resourcepack(self, profile: str, filename: str) -> None:
         """Delete a resource pack file and its display name."""
         self._delete(profile, config.cfg.files.resourcepacks_dir, filename)
+        self._forget_source(
+            profile, config.cfg.content.sections.resourcepacks, filename
+        )
         self._forget_rp_title(profile, filename)
 
     def _delete(self, profile: str, directory: str, filename: str) -> None:
@@ -142,31 +155,186 @@ class ContentManager:
         target = self._directory(profile, directory) / filename
         if target.exists():
             target.unlink()
+        self._invalidate()
 
     def download_mod(
         self, profile: str, project_id: str, loader: str, version: str
     ) -> Path:
         """Download a mod from Modrinth for a profile."""
-        return self.modrinth.download(
+        path, version_id = self.modrinth.download(
             project_id,
             loader,
             version,
             self._directory(profile, config.cfg.files.mods_dir),
         )
+        self._record(
+            profile,
+            config.cfg.content.sections.mods,
+            path.name,
+            project_id,
+            version_id,
+        )
+        self._invalidate()
+        return path
 
     def download_resourcepack(
         self, profile: str, project_id: str, title: str | None = None
     ) -> Path:
         """Download a resource pack from Modrinth for a profile."""
-        path = self.modrinth.download(
+        path, version_id = self.modrinth.download(
             project_id,
             None,
             None,
             self._directory(profile, config.cfg.files.resourcepacks_dir),
         )
+        self._record(
+            profile,
+            config.cfg.content.sections.resourcepacks,
+            path.name,
+            project_id,
+            version_id,
+        )
+        self._invalidate()
         if title:
             self._set_rp_title(profile, path.name, title)
         return path
+
+    def update_mod(
+        self, profile: str, filename: str, loader: str, game_version: str
+    ) -> bool:
+        """Update a mod to its latest compatible Modrinth version."""
+        return (
+            self._update(
+                profile,
+                config.cfg.content.sections.mods,
+                config.cfg.files.mods_dir,
+                filename,
+                loader,
+                game_version,
+            )
+            is not None
+        )
+
+    def update_resourcepack(self, profile: str, filename: str) -> bool:
+        """Update a resource pack to its latest Modrinth version."""
+        index = self.rp_index(profile)
+        old_title = index.get(filename) or index.get(
+            filename.removesuffix(config.cfg.files.disabled_ext)
+        )
+        changed = self._update(
+            profile,
+            config.cfg.content.sections.resourcepacks,
+            config.cfg.files.resourcepacks_dir,
+            filename,
+        )
+        if changed is None:
+            return False
+        self._forget_rp_title(profile, filename)
+        if old_title:
+            self._set_rp_title(profile, changed, old_title)
+        return True
+
+    def _update(
+        self,
+        profile: str,
+        section: str,
+        directory: str,
+        filename: str,
+        loader: str | None = None,
+        game_version: str | None = None,
+    ) -> str | None:
+        """Replace outdated content with its latest compatible file."""
+        source = self._source(profile, section, filename)
+        project_id = source.get(config.cfg.content.project_key)
+        if not project_id:
+            return None
+        version_data = self.modrinth.latest_version(
+            project_id, loader, game_version
+        )
+        if version_data["id"] == source.get(config.cfg.content.version_key):
+            return None
+
+        directory_path = self._directory(profile, directory)
+        old_path = directory_path / filename
+        old_enabled = not old_path.name.endswith(config.cfg.files.disabled_ext)
+        new_path = self.modrinth.download_version(version_data, directory_path)
+        if new_path != old_path and old_path.exists():
+            old_path.unlink()
+        if not old_enabled:
+            new_path = new_path.rename(
+                new_path.with_name(
+                    new_path.name + config.cfg.files.disabled_ext
+                )
+            )
+        self._forget_source(profile, section, filename)
+        self._record(
+            profile,
+            section,
+            new_path.name,
+            project_id,
+            version_data["id"],
+        )
+        self._invalidate()
+        return new_path.name
+
+    def _index_path(self, profile: str) -> Path:
+        """Return path to the content source index of a profile."""
+        return self.profiles.directory(profile) / config.cfg.files.content_index
+
+    def _index(self, profile: str) -> dict:
+        """Load the Modrinth source index of a profile."""
+        path = self._index_path(profile)
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                return data if isinstance(data, dict) else {}
+            except (OSError, json.JSONDecodeError):
+                pass
+        return {}
+
+    def _write_index(self, profile: str, index: dict) -> None:
+        """Persist the content source index."""
+        path = self._index_path(profile)
+        if any(index.values()):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(index, indent=2), encoding="utf-8")
+        elif path.exists():
+            path.unlink()
+
+    def _source(self, profile: str, section: str, filename: str) -> dict:
+        """Return the Modrinth source entry of a content file."""
+        base = filename.removesuffix(config.cfg.files.disabled_ext)
+        return self._index(profile).get(section, {}).get(base, {})
+
+    def _record(
+        self,
+        profile: str,
+        section: str,
+        filename: str,
+        project_id: str,
+        version_id: str,
+    ) -> None:
+        """Record the Modrinth source of an installed content file."""
+        index = self._index(profile)
+        base = filename.removesuffix(config.cfg.files.disabled_ext)
+        index.setdefault(section, {})[base] = {
+            config.cfg.content.project_key: project_id,
+            config.cfg.content.version_key: version_id,
+        }
+        self._write_index(profile, index)
+
+    def _forget_source(self, profile: str, section: str, filename: str) -> None:
+        """Drop a content file from the Modrinth source index."""
+        index = self._index(profile)
+        entries = index.get(section)
+        if not entries:
+            return
+        base = filename.removesuffix(config.cfg.files.disabled_ext)
+        if entries.pop(base, None) is None:
+            return
+        if not entries:
+            index.pop(section, None)
+        self._write_index(profile, index)
 
     def _rp_index_path(self, profile: str) -> Path:
         """Return path to the resource pack display-name index."""
@@ -194,7 +362,8 @@ class ContentManager:
         """Remember a display name for a resource pack file."""
         path = self._rp_index_path(profile)
         index = self.rp_index(profile)
-        index[filename] = title
+        key = filename.removesuffix(config.cfg.files.disabled_ext)
+        index[key] = title
         self._write_rp_index(path, index)
 
     def _forget_rp_title(self, profile: str, filename: str) -> None:

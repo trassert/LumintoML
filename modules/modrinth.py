@@ -106,18 +106,33 @@ class ModrinthService:
         target.write_bytes(self.fetch(file["url"]))
         return target
 
+    def latest_version(
+        self,
+        project_id: str,
+        loader: str | None = None,
+        game_version: str | None = None,
+    ) -> dict:
+        """Return the latest compatible version of a project."""
+        versions = self.versions(project_id, loader, game_version)
+        if not versions:
+            raise ModrinthError(project_id)
+        return versions[0]
+
+    def download_version(self, version_data: dict, directory: Path) -> Path:
+        """Download the primary file of a specific version."""
+        return self._download_file(self._primary_file(version_data), directory)
+
     def download(
         self,
         project_id: str,
         loader: str | None,
         game_version: str | None,
         directory: Path,
-    ) -> Path:
-        """Download the latest compatible version's primary file."""
-        versions = self.versions(project_id, loader, game_version)
-        if not versions:
-            raise ModrinthError(project_id)
-        return self._download_file(self._primary_file(versions[0]), directory)
+    ) -> tuple[Path, str]:
+        """Download the latest compatible version and return its path and ID."""
+        version_data = self.latest_version(project_id, loader, game_version)
+        path = self.download_version(version_data, directory)
+        return path, version_data["id"]
 
     def download_modpack_version(
         self, version_id: str, directory: Path

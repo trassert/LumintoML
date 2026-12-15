@@ -29,8 +29,10 @@ class InstancePage(Gtk.Box):
         on_loader_changed: Callable,
         on_add_mod: Callable,
         on_delete_mod: Callable[[str], None],
+        on_update_mod: Callable[[str], None],
         on_add_resourcepack: Callable,
         on_delete_resourcepack: Callable[[str], None],
+        on_update_resourcepack: Callable[[str], None],
     ):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL,
@@ -47,8 +49,10 @@ class InstancePage(Gtk.Box):
         self.on_version_changed = on_version_changed
         self.on_add_mod = on_add_mod
         self.on_delete_mod = on_delete_mod
+        self.on_update_mod = on_update_mod
         self.on_add_resourcepack = on_add_resourcepack
         self.on_delete_resourcepack = on_delete_resourcepack
+        self.on_update_resourcepack = on_update_resourcepack
         self._render_cache: dict[
             tuple[str, str], tuple[tuple, list[Adw.ActionRow]]
         ] = {}
@@ -236,8 +240,10 @@ class InstancePage(Gtk.Box):
                 "mods",
                 config.cfg.icons.mod,
                 i18n.cfg.no_mods,
+                i18n.cfg.update_mod,
                 i18n.cfg.delete_mod,
                 on_toggle,
+                self.on_update_mod,
                 self.on_delete_mod,
             )
 
@@ -256,8 +262,10 @@ class InstancePage(Gtk.Box):
                 "resourcepacks",
                 config.cfg.icons.resourcepack,
                 i18n.cfg.no_resourcepacks,
+                i18n.cfg.update_resourcepack,
                 i18n.cfg.delete_resourcepack,
                 on_toggle,
+                self.on_update_resourcepack,
                 self.on_delete_resourcepack,
             )
 
@@ -304,12 +312,17 @@ class InstancePage(Gtk.Box):
         key: str,
         icon_name: str,
         empty_text: str,
+        update_tooltip: str,
         delete_tooltip: str,
         on_toggle: Callable[[str], None],
+        on_update: Callable[[str], None],
         on_delete: Callable[[str], None],
     ) -> None:
         """Schedule a content list in small idle batches."""
-        signature = tuple((item["filename"], item["enabled"]) for item in items)
+        signature = tuple(
+            (item["filename"], item["enabled"], item.get("project_id"))
+            for item in items
+        )
         expander.set_subtitle(
             f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
         )
@@ -337,8 +350,10 @@ class InstancePage(Gtk.Box):
             "cache_key": cache_key,
             "signature": signature,
             "icon_name": icon_name,
+            "update_tooltip": update_tooltip,
             "delete_tooltip": delete_tooltip,
             "on_toggle": on_toggle,
+            "on_update": on_update,
             "on_delete": on_delete,
             "create": source is None,
             "new_rows": new_rows,
@@ -360,8 +375,10 @@ class InstancePage(Gtk.Box):
                 item_row = self._create_row(
                     item,
                     job["icon_name"],
+                    job["update_tooltip"],
                     job["delete_tooltip"],
                     job["on_toggle"],
+                    job["on_update"],
                     job["on_delete"],
                 )
             else:
@@ -385,8 +402,10 @@ class InstancePage(Gtk.Box):
         self,
         item: dict,
         icon_name: str,
+        update_tooltip: str,
         delete_tooltip: str,
         on_toggle: Callable[[str], None],
+        on_update: Callable[[str], None],
         on_delete: Callable[[str], None],
     ) -> Adw.ActionRow:
         """Create one content row with its controls."""
@@ -404,6 +423,22 @@ class InstancePage(Gtk.Box):
                 False,
             )[1],
         )
+        suffix = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            halign=Gtk.Align.END,
+        )
+        if item.get("project_id") and on_update:
+            update_btn = Gtk.Button(
+                icon_name=config.cfg.icons.update_content,
+                tooltip_text=update_tooltip,
+                valign=Gtk.Align.CENTER,
+            )
+            update_btn.add_css_class("flat")
+            update_btn.connect(
+                "clicked",
+                lambda _button, name=item["filename"]: on_update(name),
+            )
+            suffix.append(update_btn)
         delete_btn = Gtk.Button(
             icon_name=config.cfg.icons.remove,
             tooltip_text=delete_tooltip,
@@ -413,10 +448,6 @@ class InstancePage(Gtk.Box):
         delete_btn.connect(
             "clicked",
             lambda _button, name=item["filename"]: on_delete(name),
-        )
-        suffix = Gtk.Box(
-            spacing=config.cfg.layout.row_spacing,
-            halign=Gtk.Align.END,
         )
         suffix.append(delete_btn)
         suffix.append(switch)

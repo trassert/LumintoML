@@ -17,6 +17,7 @@ files:
   resourcepacks_dir: resourcepacks
   resourcepack_ext: .zip
   rp_index: .luminto_rp_index.json
+  content_index: .luminto_content_index.json
   disabled_ext: .disabled
   mrpack_index: modrinth.index.json
   loader_meta: loader.json
@@ -92,6 +93,13 @@ minecraft:
     description_fallback: fallback
     color_code_pattern: "§."
 
+content:
+  sections:
+    mods: mods
+    resourcepacks: resourcepacks
+  project_key: project_id
+  version_key: version_id
+
 mrpack:
   dependencies: dependencies
   minecraft_dependency: minecraft
@@ -153,6 +161,7 @@ icons:
   remove: user-trash-symbolic
   check: object-select-symbolic
   menu: view-more-symbolic
+  update_content: software-update-available-symbolic
 
 i18n:
   default_locale: en

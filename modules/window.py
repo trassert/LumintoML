@@ -69,6 +69,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self,
             self.service,
             self.profiles.selected,
+            lambda: self.page.version,
             self.refresh_state,
             self.toast,
         )
@@ -82,8 +83,10 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.on_loader_changed_ui,
             self.open_modrinth_dialog,
             self.content_actions.delete_mod,
+            self.content_actions.update_mod,
             self.open_resourcepack_dialog,
             self.content_actions.delete_resourcepack,
+            self.content_actions.update_resourcepack,
         )
         self.actions = ActionBar(
             self.open_instance_folder, self.install_clicked, self.play_clicked
