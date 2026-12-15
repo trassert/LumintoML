@@ -53,13 +53,15 @@ class ContentActions:
 
     def check_updates(self, section: str) -> None:
         """Open the update dialog to check available updates."""
-        self._open_update_dialog(section)
+        self._open_update_dialog(section, apply_updates=False)
 
     def update_all(self, section: str) -> None:
         """Open the update dialog to check and apply all updates."""
         self._open_update_dialog(section)
 
-    def _open_update_dialog(self, section: str) -> None:
+    def _open_update_dialog(
+        self, section: str, apply_updates: bool = True
+    ) -> None:
         """Create and present the modal update dialog."""
         context = self._update_context(section)
         if not context:
@@ -74,6 +76,7 @@ class ContentActions:
             version,
             self.updates_checked,
             lambda count, error: self._dialog_finished(section, count, error),
+            apply_updates,
         ).present()
 
     def _dialog_finished(

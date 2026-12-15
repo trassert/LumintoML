@@ -49,6 +49,8 @@ updates_title_mods: Mod updates
 updates_title_resourcepacks: Resource pack updates
 updates_heading_mods: "The following mods will be updated:"
 updates_heading_resourcepacks: "The following resource packs will be updated:"
+available_updates_heading_mods: "Available mod updates:"
+available_updates_heading_resourcepacks: "Available resource pack updates:"
 version_change: "{old} → {new}"
 continue_update: Continue
 close: Close

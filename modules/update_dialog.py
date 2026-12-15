@@ -33,7 +33,9 @@ class UpdateDialog(Adw.Window):
         game_version: str | None,
         on_checked: Callable[[str, set[str]], None],
         on_finished: Callable[[int, Exception | None], None],
+        apply_updates: bool = True,
     ):
+        self.apply_updates = apply_updates
         self.service = service
         self.profile = profile
         self.section = section
@@ -82,11 +84,18 @@ class UpdateDialog(Adw.Window):
         self.progress_box.append(status_row)
         self.progress_box.append(self.progress_bar)
 
-        heading = (
-            i18n.cfg.updates_heading_mods
-            if is_mods
-            else i18n.cfg.updates_heading_resourcepacks
-        )
+        if self.apply_updates:
+            heading = (
+                i18n.cfg.updates_heading_mods
+                if is_mods
+                else i18n.cfg.updates_heading_resourcepacks
+            )
+        else:
+            heading = (
+                i18n.cfg.available_updates_heading_mods
+                if is_mods
+                else i18n.cfg.available_updates_heading_resourcepacks
+            )
         self.heading = Gtk.Label(
             label=heading, xalign=0, wrap=True, visible=False
         )
@@ -98,7 +107,9 @@ class UpdateDialog(Adw.Window):
         )
         self.scroll.add_css_class("search-scroll")
 
-        self.cancel_btn = Gtk.Button(label=i18n.cfg.cancel)
+        self.cancel_btn = Gtk.Button(
+            label=i18n.cfg.cancel if self.apply_updates else i18n.cfg.close
+        )
         self.cancel_btn.connect("clicked", lambda *_: self.close())
         self.continue_btn = Gtk.Button(
             label=i18n.cfg.continue_update, visible=False
@@ -205,7 +216,7 @@ class UpdateDialog(Adw.Window):
             self.list_box.append(row)
         self.heading.set_visible(True)
         self.scroll.set_visible(True)
-        self.continue_btn.set_visible(True)
+        self.continue_btn.set_visible(self.apply_updates)
 
     def _start_update(self) -> None:
         """Apply the confirmed updates with progress."""
