@@ -24,14 +24,10 @@ class DesktopEntry:
             if AppInfo().source == "deb":
                 target.unlink(missing_ok=True)
                 return
-            content = self.entry()
-            if (
-                target.exists()
-                and target.read_text(encoding="utf-8") == content
-            ):
+            if target.exists():
                 return
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
+            target.write_text(self.entry(), encoding="utf-8")
         except OSError:
             pass
 
