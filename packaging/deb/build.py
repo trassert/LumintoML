@@ -203,10 +203,39 @@ class DebPackageBuilder:
         postinst_path.chmod(0o755)
 
         postrm_path = self.build_dir / "DEBIAN" / "postrm"
+        applications_dir = self.metadata["applications_dir"]
+        desktop_filename = f"{self.app_id}.desktop"
+        desktop_marker = f"X-{self.app_id}-Managed=true"
+        cleanup = (
+            "    python3 - <<'PY'\n"
+            "from pathlib import Path\n"
+            "import pwd\n"
+            f"marker = {desktop_marker!r}\n"
+            f"app_name = {self.metadata['app_name']!r}\n"
+            f"command = {self.metadata['command']!r}\n"
+            "for user in pwd.getpwall():\n"
+            f"    launcher = Path(user.pw_dir) / {applications_dir!r} / {desktop_filename!r}\n"
+            "    try:\n"
+            "        entry = launcher.read_text(encoding='utf-8')\n"
+            "    except OSError:\n"
+            "        continue\n"
+            "    legacy = (\n"
+            "        f'Name={app_name}\\n' in entry\n"
+            "        and 'Categories=Game;\\n' in entry\n"
+            "        and ('main.py' in entry or f'Exec={command}\\n' in entry)\n"
+            "    )\n"
+            "    if marker in entry or legacy:\n"
+            "        try:\n"
+            "            launcher.unlink()\n"
+            "        except OSError:\n"
+            "            pass\n"
+            "PY\n"
+        )
         postrm_content = (
             "#!/bin/sh\n"
             "set -e\n"
             'if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then\n'
+            f"{cleanup}"
             f"    rm -rf /usr/share/{self.pkg_name}\n"
             "fi\n"
         )

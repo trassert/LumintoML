@@ -16,13 +16,15 @@ def read_metadata(root: Path) -> dict[str, str]:
     project = tomllib.loads(
         (root / "pyproject.toml").read_text(encoding="utf-8")
     )["project"]
-    app = yaml.safe_load(
+    defaults = yaml.safe_load(
         (root / "defaults" / "config.yml").read_text(encoding="utf-8")
-    )["app"]
+    )
+    app = defaults["app"]
     author = (project.get("authors") or [{}])[0]
     return {
         "app_id": app["id"],
         "app_name": app["name"],
+        "applications_dir": defaults["files"]["applications_dir"],
         "command": app["command"],
         "version": project["version"],
         "description": project["description"],

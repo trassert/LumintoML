@@ -47,5 +47,6 @@ class DesktopEntry:
             f"Icon={icon}",
             "Terminal=false",
             "Categories=Game;",
+            f"X-{config.cfg.app.id}-Managed=true",
         ]
         return "\n".join(lines) + "\n"
