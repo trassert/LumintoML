@@ -49,10 +49,9 @@ class InstancePage(Gtk.Box):
         self.on_delete_mod = on_delete_mod
         self.on_add_resourcepack = on_add_resourcepack
         self.on_delete_resourcepack = on_delete_resourcepack
-        self._sigs: dict[str, tuple | None] = {
-            "mods": (),
-            "resourcepacks": (),
-        }
+        self._render_cache: dict[
+            tuple[str, str], tuple[tuple, list[Adw.ActionRow]]
+        ] = {}
 
         self.switcher = Adw.ToggleGroup(
             homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER
@@ -138,7 +137,6 @@ class InstancePage(Gtk.Box):
         self.add_mod_btn.set_tooltip_text(i18n.cfg.add_mod)
         self.resourcepacks_row.set_title(i18n.cfg.resourcepacks)
         self.add_rp_btn.set_tooltip_text(i18n.cfg.add_resourcepack)
-        self._sigs = {"mods": None, "resourcepacks": None}
 
     def _on_loader_changed(self) -> None:
         """React to a loader selection."""
@@ -207,12 +205,16 @@ class InstancePage(Gtk.Box):
             self.state_label.add_css_class("success")
 
     def set_mods(
-        self, mods: list[dict], on_toggle: Callable[[str], None]
+        self,
+        profile: str | None,
+        mods: list[dict],
+        on_toggle: Callable[[str], None],
     ) -> None:
         """Render the mod list."""
         self.mods_row.set_visible(self.loader != config.cfg.loaders.vanilla)
         if self.mods_row.get_visible():
             self._render(
+                profile,
                 self.mods_row,
                 self._mod_rows,
                 mods,
@@ -225,11 +227,15 @@ class InstancePage(Gtk.Box):
             )
 
     def set_resourcepacks(
-        self, resourcepacks: list[dict], on_toggle: Callable[[str], None]
+        self,
+        profile: str | None,
+        resourcepacks: list[dict],
+        on_toggle: Callable[[str], None],
     ) -> None:
         """Render the resource pack list."""
         self.resourcepacks_row.set_visible(True)
         self._render(
+            profile,
             self.resourcepacks_row,
             self._resourcepack_rows,
             resourcepacks,
@@ -243,6 +249,7 @@ class InstancePage(Gtk.Box):
 
     def _render(
         self,
+        profile: str | None,
         expander: Adw.ExpanderRow,
         rows: list[Adw.ActionRow],
         items: list[dict],
@@ -255,16 +262,20 @@ class InstancePage(Gtk.Box):
     ) -> None:
         """Render a content list into an expander row."""
         signature = tuple((item["filename"], item["enabled"]) for item in items)
-        if signature == self._sigs[key]:
-            return
-        self._sigs[key] = signature
-
         expander.set_subtitle(
             f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
         )
         for row in rows:
             expander.remove(row)
         rows.clear()
+
+        cache_key = (profile or "", key)
+        cached = self._render_cache.get(cache_key)
+        if cached and cached[0] == signature:
+            for row in cached[1]:
+                expander.add_row(row)
+            rows.extend(cached[1])
+            return
 
         for item in items:
             row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
@@ -301,3 +312,4 @@ class InstancePage(Gtk.Box):
             row.add_suffix(suffix)
             expander.add_row(row)
             rows.append(row)
+        self._render_cache[cache_key] = (signature, list(rows))

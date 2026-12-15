@@ -322,10 +322,12 @@ class LauncherWindow(Adw.ApplicationWindow):
             loading=not self.page.version_row.get_sensitive(),
         )
         self.page.set_mods(
+            profile,
             self.service.content.mods(profile),
             self.content_actions.toggle_mod,
         )
         self.page.set_resourcepacks(
+            profile,
             self.service.content.resourcepacks(profile),
             self.content_actions.toggle_resourcepack,
         )
