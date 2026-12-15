@@ -1,0 +1,104 @@
+"""Row widget for a mod or resource pack with its actions."""
+
+from __future__ import annotations
+
+import contextlib
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+from modules import config  # noqa: E402
+from modules.utils import pixbuf_from_bytes  # noqa: E402
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+
+class ContentRow:
+    """Action row with update, delete, toggle and selection controls."""
+
+    def __init__(
+        self,
+        item: dict,
+        icon_name: str,
+        update_tooltip: str,
+        delete_tooltip: str,
+        on_toggle: Callable[[str], None],
+        on_update: Callable[[str], None],
+        on_delete: Callable[[str], None],
+        on_select: Callable[[str, bool], None],
+    ):
+        self.filename = item["filename"]
+        self.row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
+        self.check = Gtk.CheckButton(valign=Gtk.Align.CENTER, visible=False)
+        self._check_handler = self.check.connect(
+            "toggled",
+            lambda button: on_select(self.filename, button.get_active()),
+        )
+        image = Gtk.Image.new_from_icon_name(icon_name)
+        if item["icon_bytes"]:
+            with contextlib.suppress(GLib.Error):
+                image.set_from_pixbuf(pixbuf_from_bytes(item["icon_bytes"]))
+        prefix = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            valign=Gtk.Align.CENTER,
+        )
+        prefix.append(self.check)
+        prefix.append(image)
+        self.row.add_prefix(prefix)
+
+        self.switch = Gtk.Switch(
+            active=item["enabled"], valign=Gtk.Align.CENTER
+        )
+        self.switch.connect(
+            "state-set",
+            lambda _switch, _state: (on_toggle(self.filename), False)[1],
+        )
+        self.update_btn = Gtk.Button(
+            icon_name=config.cfg.icons.update_content,
+            tooltip_text=update_tooltip,
+            valign=Gtk.Align.CENTER,
+        )
+        self.update_btn.add_css_class("flat")
+        self.update_btn.connect("clicked", lambda *_: on_update(self.filename))
+        self.delete_btn = Gtk.Button(
+            icon_name=config.cfg.icons.remove,
+            tooltip_text=delete_tooltip,
+            valign=Gtk.Align.CENTER,
+        )
+        self.delete_btn.add_css_class("flat")
+        self.delete_btn.connect("clicked", lambda *_: on_delete(self.filename))
+        suffix = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            halign=Gtk.Align.END,
+        )
+        suffix.append(self.update_btn)
+        suffix.append(self.delete_btn)
+        suffix.append(self.switch)
+        self.row.add_suffix(suffix)
+
+    def set_select_mode(self, active: bool) -> None:
+        """Show selection checkbox or regular row controls."""
+        self.check.set_visible(active)
+        for widget in (self.update_btn, self.delete_btn, self.switch):
+            widget.set_visible(not active)
+
+    def set_selected(self, selected: bool) -> None:
+        """Update the checkbox without emitting selection callbacks."""
+        self.check.handler_block(self._check_handler)
+        self.check.set_active(selected)
+        self.check.handler_unblock(self._check_handler)
+
+    def set_update_available(self, available: bool) -> None:
+        """Highlight the update button when a newer version exists."""
+        if available:
+            self.update_btn.remove_css_class("flat")
+            self.update_btn.add_css_class("suggested-action")
+        else:
+            self.update_btn.remove_css_class("suggested-action")
+            self.update_btn.add_css_class("flat")

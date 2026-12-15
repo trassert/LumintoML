@@ -26,6 +26,26 @@ resourcepack_updated: "Resource pack “{filename}” updated"
 up_to_date: "“{filename}” is already up to date"
 update_failed: "Update failed: {error}"
 not_on_modrinth: "Not found on Modrinth: {filename}"
+content_actions: Content actions
+check_updates: Check updates
+update_all: Update all
+select_items: Select
+selected_count: "Selected: {count}"
+select_all: Select all
+enable_selected: Enable selected
+disable_selected: Disable selected
+delete_selected: Delete selected
+delete_selected_heading: Delete Selected
+delete_selected_body: "Delete {count} selected file(s)?"
+deleted_selected: "Deleted: {count}"
+selected_enabled: Selected items enabled
+selected_disabled: Selected items disabled
+checking_updates: Checking updates…
+updating_content: Updating content…
+updates_found: "Updates found: {count}"
+no_updates: All content is up to date
+check_failed: "Update check failed: {error}"
+updated_count: "Updated: {count}"
 delete_resourcepack_body: "Delete “{filename}” from the resourcepacks folder?"
 resourcepack_deleted: "Resource pack “{filename}” deleted"
 browse_resourcepacks: Browse Resource Packs

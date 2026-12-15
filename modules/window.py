@@ -72,6 +72,14 @@ class LauncherWindow(Adw.ApplicationWindow):
             lambda: self.page.version,
             self.refresh_state,
             self.toast,
+            lambda label, current, total: self.page.set_progress(
+                label, current, total
+            ),
+            lambda: self.page.clear_progress(),
+            lambda section, names: self.page.set_update_available(
+                section, names
+            ),
+            lambda section, filename: self.page.clear_update(section, filename),
         )
 
         self.set_default_size(*config.cfg.window.size)
@@ -87,6 +95,10 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.open_resourcepack_dialog,
             self.content_actions.delete_resourcepack,
             self.content_actions.update_resourcepack,
+            self.content_actions.check_updates,
+            self.content_actions.update_all,
+            self.content_actions.delete_many,
+            self.content_actions.set_enabled_many,
         )
         self.actions = ActionBar(
             self.open_instance_folder, self.install_clicked, self.play_clicked

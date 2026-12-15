@@ -58,6 +58,7 @@ layout:
   search_width: 520
   search_height: 640
   group_spacing: 12
+  progress_width: 140
   row_spacing: 8
   list_spacing: 4
   render_batch_size: 10
@@ -165,6 +166,9 @@ icons:
   check: object-select-symbolic
   menu: view-more-symbolic
   update_content: software-update-available-symbolic
+  select_all: edit-select-all-symbolic
+  disable_content: list-remove-symbolic
+  close: window-close-symbolic
 
 i18n:
   default_locale: en

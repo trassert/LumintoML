@@ -7,7 +7,7 @@ import json
 from typing import TYPE_CHECKING
 
 from modules import config
-from modules.modrinth import ModrinthFileNotFound
+from modules.modrinth import ModrinthError, ModrinthFileNotFound
 from modules.utils_mod import (
     extract_mod_metadata,
     extract_resourcepack_metadata,
@@ -59,6 +59,17 @@ class ContentManager:
     def _directory(self, profile: str, directory: str) -> Path:
         """Return a content directory of a profile."""
         return self.profiles.directory(profile) / directory
+
+    def _section(self, section: str) -> tuple[str, str, Callable]:
+        """Return directory, extension and lister for a content section."""
+        files = config.cfg.files
+        if section == config.cfg.content.sections.mods:
+            return files.mods_dir, files.mod_ext, self.mods
+        return (
+            files.resourcepacks_dir,
+            files.resourcepack_ext,
+            self.resourcepacks,
+        )
 
     def _list(
         self,
@@ -200,6 +211,113 @@ class ContentManager:
         if title:
             self._set_rp_title(profile, path.name, title)
         return path
+
+    def check_updates(
+        self,
+        profile: str,
+        section: str,
+        loader: str | None = None,
+        game_version: str | None = None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> set[str]:
+        """Return base names of content files with newer compatible versions."""
+        directory, _, list_items = self._section(section)
+        items = list(list_items(profile))
+        total = len(items)
+        if progress:
+            progress(0, total)
+        disabled_ext = config.cfg.files.disabled_ext
+        outdated = set()
+        for index, item in enumerate(items, 1):
+            filename = item["filename"]
+            path = self._directory(profile, directory) / filename
+            try:
+                project_id, version_id = self._resolve_source(
+                    profile, section, path, filename
+                )
+                if project_id:
+                    latest = self.modrinth.latest_version(
+                        project_id, loader, game_version
+                    )
+                    if latest["id"] != version_id:
+                        outdated.add(filename.removesuffix(disabled_ext))
+            except (ModrinthError, ModrinthFileNotFound):
+                pass
+            finally:
+                if progress:
+                    progress(index, total)
+        return outdated
+
+    def update_all(
+        self,
+        profile: str,
+        section: str,
+        loader: str | None = None,
+        game_version: str | None = None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> int:
+        """Update every compatible content file and return the update count."""
+        directory, _, list_items = self._section(section)
+        items = list(list_items(profile))
+        total = len(items)
+        if progress:
+            progress(0, total)
+        updated = 0
+        for index, item in enumerate(items, 1):
+            try:
+                changed = self._update(
+                    profile,
+                    section,
+                    directory,
+                    item["filename"],
+                    loader,
+                    game_version,
+                )
+                if changed is not None:
+                    updated += 1
+            except (ModrinthError, ModrinthFileNotFound):
+                pass
+            finally:
+                if progress:
+                    progress(index, total)
+        return updated
+
+    def set_enabled(
+        self,
+        profile: str,
+        section: str,
+        filenames: list[str],
+        enabled: bool,
+    ) -> None:
+        """Enable or disable several content files at once."""
+        directory, extension, _ = self._section(section)
+        disabled_ext = config.cfg.files.disabled_ext
+        root = self._directory(profile, directory)
+        for filename in filenames:
+            path = root / filename
+            if not path.exists():
+                continue
+            is_enabled = path.name.endswith(extension)
+            if is_enabled == enabled:
+                continue
+            if enabled and path.name.endswith(disabled_ext):
+                path.rename(
+                    path.with_name(path.name.removesuffix(disabled_ext))
+                )
+            elif not enabled and is_enabled:
+                path.rename(path.with_name(path.name + disabled_ext))
+        self._invalidate()
+
+    def delete_many(
+        self, profile: str, section: str, filenames: list[str]
+    ) -> None:
+        """Delete several content files from a profile."""
+        if section == config.cfg.content.sections.mods:
+            for filename in filenames:
+                self.delete_mod(profile, filename)
+            return
+        for filename in filenames:
+            self.delete_resourcepack(profile, filename)
 
     def update_mod(
         self, profile: str, filename: str, loader: str, game_version: str

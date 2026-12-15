@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 from typing import TYPE_CHECKING
 
 import gi
@@ -14,7 +13,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
-from modules.utils import pixbuf_from_bytes  # noqa: E402
+from modules.content_row import ContentRow  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -33,6 +32,10 @@ class InstancePage(Gtk.Box):
         on_add_resourcepack: Callable,
         on_delete_resourcepack: Callable[[str], None],
         on_update_resourcepack: Callable[[str], None],
+        on_check_updates: Callable[[str], None],
+        on_update_all: Callable[[str], None],
+        on_delete_many: Callable[[str, list[str]], None],
+        on_set_enabled_many: Callable[[str, list[str], bool], None],
     ):
         super().__init__(
             orientation=Gtk.Orientation.VERTICAL,
@@ -53,17 +56,32 @@ class InstancePage(Gtk.Box):
         self.on_add_resourcepack = on_add_resourcepack
         self.on_delete_resourcepack = on_delete_resourcepack
         self.on_update_resourcepack = on_update_resourcepack
+        self.on_check_updates = on_check_updates
+        self.on_update_all = on_update_all
+        self.on_delete_many = on_delete_many
+        self.on_set_enabled_many = on_set_enabled_many
+
+        mods_section = config.cfg.content.sections.mods
+        rp_section = config.cfg.content.sections.resourcepacks
         self._render_cache: dict[
-            tuple[str, str], tuple[tuple, list[Adw.ActionRow]]
+            tuple[str, str], tuple[tuple, list[ContentRow]]
         ] = {}
-        self._pending_mods: tuple[str | None, list[dict], Callable] | None = (
-            None
-        )
-        self._pending_resourcepacks: (
-            tuple[str | None, list[dict], Callable] | None
-        ) = None
         self._render_sources: dict[tuple[str, str], int] = {}
         self._render_jobs: dict[tuple[str, str], dict] = {}
+        self._content_rows: dict[tuple[str, str], dict[str, ContentRow]] = {}
+        self._sections: dict[str, dict] = {}
+        self._toolbars: dict[str, dict] = {}
+        self._menus: dict[str, Gtk.MenuButton] = {}
+        self._selection_mode = {mods_section: False, rp_section: False}
+        self._selected: dict[str, set[str]] = {
+            mods_section: set(),
+            rp_section: set(),
+        }
+        self._update_available: dict[str, set[str]] = {
+            mods_section: set(),
+            rp_section: set(),
+        }
+        self._syncing_toolbar = False
 
         self.switcher = Adw.ToggleGroup(
             homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER
@@ -101,8 +119,23 @@ class InstancePage(Gtk.Box):
         self.state_row.add_prefix(self.state_icon)
         self.state_row.add_suffix(self.state_label)
 
+        self.progress_spinner = Adw.Spinner(
+            width_request=config.cfg.layout.spinner_size,
+            height_request=config.cfg.layout.spinner_size,
+        )
+        self.progress_bar = Gtk.ProgressBar(
+            valign=Gtk.Align.CENTER,
+            width_request=config.cfg.layout.progress_width,
+        )
+        self.progress_row = Adw.ActionRow(visible=False)
+        self.progress_row.add_prefix(self.progress_spinner)
+        self.progress_row.add_suffix(self.progress_bar)
+
         self.mods_row = Adw.ExpanderRow(title=i18n.cfg.mods, visible=False)
         self.mods_row.set_icon_name(config.cfg.icons.mod)
+        self.mods_menu_btn = self._build_menu(mods_section)
+        self.mods_row.add_suffix(self.mods_menu_btn)
+        self._menus[mods_section] = self.mods_menu_btn
         self.add_mod_btn = Gtk.Button(
             icon_name=config.cfg.icons.add,
             tooltip_text=i18n.cfg.add_mod,
@@ -111,16 +144,18 @@ class InstancePage(Gtk.Box):
         self.add_mod_btn.add_css_class("flat")
         self.add_mod_btn.connect("clicked", lambda *_: self.on_add_mod())
         self.mods_row.add_suffix(self.add_mod_btn)
-        self._mod_rows: list[Adw.ActionRow] = []
+        self.mods_row.add_row(self._build_toolbar(mods_section))
+        self.mods_row.connect(
+            "notify::expanded", lambda *_: self._expanded(mods_section)
+        )
 
         self.resourcepacks_row = Adw.ExpanderRow(
             title=i18n.cfg.resourcepacks, visible=False
         )
         self.resourcepacks_row.set_icon_name(config.cfg.icons.resourcepack)
-        self.mods_row.connect("notify::expanded", self._mods_expanded)
-        self.resourcepacks_row.connect(
-            "notify::expanded", self._resourcepacks_expanded
-        )
+        self.resourcepacks_menu_btn = self._build_menu(rp_section)
+        self.resourcepacks_row.add_suffix(self.resourcepacks_menu_btn)
+        self._menus[rp_section] = self.resourcepacks_menu_btn
         self.add_rp_btn = Gtk.Button(
             icon_name=config.cfg.icons.add,
             tooltip_text=i18n.cfg.add_resourcepack,
@@ -131,15 +166,140 @@ class InstancePage(Gtk.Box):
             "clicked", lambda *_: self.on_add_resourcepack()
         )
         self.resourcepacks_row.add_suffix(self.add_rp_btn)
-        self._resourcepack_rows: list[Adw.ActionRow] = []
+        self.resourcepacks_row.add_row(self._build_toolbar(rp_section))
+        self.resourcepacks_row.connect(
+            "notify::expanded", lambda *_: self._expanded(rp_section)
+        )
+
+        self._sections[mods_section] = {
+            "expander": self.mods_row,
+            "rows": [],
+            "pending": None,
+            "icon_name": config.cfg.icons.mod,
+            "update_tooltip": i18n.cfg.update_mod,
+            "delete_tooltip": i18n.cfg.delete_mod,
+            "on_update": self.on_update_mod,
+            "on_delete": self.on_delete_mod,
+        }
+        self._sections[rp_section] = {
+            "expander": self.resourcepacks_row,
+            "rows": [],
+            "pending": None,
+            "icon_name": config.cfg.icons.resourcepack,
+            "update_tooltip": i18n.cfg.update_resourcepack,
+            "delete_tooltip": i18n.cfg.delete_resourcepack,
+            "on_update": self.on_update_resourcepack,
+            "on_delete": self.on_delete_resourcepack,
+        }
 
         group = Adw.PreferencesGroup()
         group.add(self.version_row)
         group.add(self.state_row)
+        group.add(self.progress_row)
         group.add(self.mods_row)
         group.add(self.resourcepacks_row)
         self.append(self.switcher)
         self.append(group)
+
+    def _build_menu(self, section: str) -> Gtk.MenuButton:
+        """Build the content actions menu for a section."""
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=config.cfg.layout.list_spacing,
+        )
+        popover = Gtk.Popover(child=box)
+        actions = (
+            (i18n.cfg.check_updates, lambda: self.on_check_updates(section)),
+            (i18n.cfg.update_all, lambda: self.on_update_all(section)),
+            (i18n.cfg.select_items, lambda: self.select_mode(section)),
+        )
+        for label, callback in actions:
+            button = Gtk.Button(label=label)
+            button.add_css_class("flat")
+            button.connect(
+                "clicked",
+                lambda *_, action=callback, menu=popover: (
+                    action(),
+                    menu.popdown(),
+                ),
+            )
+            box.append(button)
+        menu_btn = Gtk.MenuButton(
+            icon_name=config.cfg.icons.menu,
+            tooltip_text=i18n.cfg.content_actions,
+            valign=Gtk.Align.CENTER,
+        )
+        menu_btn.add_css_class("flat")
+        menu_btn.set_popover(popover)
+        return menu_btn
+
+    def _build_toolbar(self, section: str) -> Adw.ActionRow:
+        """Build the bulk selection toolbar row of a section."""
+        row = Adw.ActionRow(title=i18n.t("selected_count", count=0))
+        select_all = Gtk.ToggleButton(
+            icon_name=config.cfg.icons.select_all,
+            tooltip_text=i18n.cfg.select_all,
+            valign=Gtk.Align.CENTER,
+        )
+        select_all.add_css_class("flat")
+        select_all.connect(
+            "toggled",
+            lambda button: self._on_select_all(section, button.get_active()),
+        )
+        enable_btn = Gtk.Button(
+            icon_name=config.cfg.icons.check,
+            tooltip_text=i18n.cfg.enable_selected,
+            valign=Gtk.Align.CENTER,
+        )
+        enable_btn.add_css_class("flat")
+        enable_btn.connect(
+            "clicked", lambda *_: self._bulk_enabled(section, True)
+        )
+        disable_btn = Gtk.Button(
+            icon_name=config.cfg.icons.disable_content,
+            tooltip_text=i18n.cfg.disable_selected,
+            valign=Gtk.Align.CENTER,
+        )
+        disable_btn.add_css_class("flat")
+        disable_btn.connect(
+            "clicked", lambda *_: self._bulk_enabled(section, False)
+        )
+        delete_btn = Gtk.Button(
+            icon_name=config.cfg.icons.remove,
+            tooltip_text=i18n.cfg.delete_selected,
+            valign=Gtk.Align.CENTER,
+        )
+        delete_btn.add_css_class("flat")
+        delete_btn.connect("clicked", lambda *_: self._bulk_delete(section))
+        cancel_btn = Gtk.Button(
+            icon_name=config.cfg.icons.close,
+            tooltip_text=i18n.cfg.cancel,
+            valign=Gtk.Align.CENTER,
+        )
+        cancel_btn.add_css_class("flat")
+        cancel_btn.connect("clicked", lambda *_: self.exit_selection(section))
+        suffix = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            halign=Gtk.Align.END,
+        )
+        for widget in (
+            select_all,
+            enable_btn,
+            disable_btn,
+            delete_btn,
+            cancel_btn,
+        ):
+            suffix.append(widget)
+        row.add_suffix(suffix)
+        self._toolbars[section] = {
+            "row": row,
+            "select_all": select_all,
+            "enable": enable_btn,
+            "disable": disable_btn,
+            "delete": delete_btn,
+            "cancel": cancel_btn,
+        }
+        return row
 
     def set_loader(self, loader: str) -> None:
         """Activate a loader without persisting it."""
@@ -153,6 +313,26 @@ class InstancePage(Gtk.Box):
         self.add_mod_btn.set_tooltip_text(i18n.cfg.add_mod)
         self.resourcepacks_row.set_title(i18n.cfg.resourcepacks)
         self.add_rp_btn.set_tooltip_text(i18n.cfg.add_resourcepack)
+        mods_section = config.cfg.content.sections.mods
+        rp_section = config.cfg.content.sections.resourcepacks
+        self._menus[mods_section].set_tooltip_text(i18n.cfg.content_actions)
+        self._menus[rp_section].set_tooltip_text(i18n.cfg.content_actions)
+        self._sections[mods_section]["update_tooltip"] = i18n.cfg.update_mod
+        self._sections[mods_section]["delete_tooltip"] = i18n.cfg.delete_mod
+        self._sections[rp_section]["update_tooltip"] = (
+            i18n.cfg.update_resourcepack
+        )
+        self._sections[rp_section]["delete_tooltip"] = (
+            i18n.cfg.delete_resourcepack
+        )
+        for section in self._sections:
+            toolbar = self._toolbars[section]
+            toolbar["select_all"].set_tooltip_text(i18n.cfg.select_all)
+            toolbar["enable"].set_tooltip_text(i18n.cfg.enable_selected)
+            toolbar["disable"].set_tooltip_text(i18n.cfg.disable_selected)
+            toolbar["delete"].set_tooltip_text(i18n.cfg.delete_selected)
+            toolbar["cancel"].set_tooltip_text(i18n.cfg.cancel)
+            self._sync_toolbar(section)
 
     def _on_loader_changed(self) -> None:
         """React to a loader selection."""
@@ -220,54 +400,130 @@ class InstancePage(Gtk.Box):
         if installed and not loading:
             self.state_label.add_css_class("success")
 
+    def set_progress(self, label: str, current: int, total: int) -> None:
+        """Show progress of a content operation."""
+        self.progress_row.set_visible(True)
+        text = f"{label} {current}/{total}" if total else label
+        self.progress_row.set_title(text)
+        self.progress_bar.set_fraction(current / total if total else 0.0)
+
+    def clear_progress(self) -> None:
+        """Hide the content operation progress row."""
+        self.progress_row.set_visible(False)
+
+    def set_update_available(self, section: str, filenames: set[str]) -> None:
+        """Store and highlight files that have available updates."""
+        self._update_available[section] = {
+            self._base(name) for name in filenames
+        }
+        self._apply_section_rows(section)
+
+    def clear_update(self, section: str, filename: str) -> None:
+        """Remove the update highlight from one file."""
+        self._update_available[section].discard(self._base(filename))
+        self._apply_section_rows(section)
+
+    def _base(self, filename: str) -> str:
+        """Return a filename without its disabled suffix."""
+        return filename.removesuffix(config.cfg.files.disabled_ext)
+
+    def select_mode(self, section: str) -> None:
+        """Enter bulk selection mode for a content section."""
+        for other in self._sections:
+            if other != section and self._selection_mode[other]:
+                self.exit_selection(other)
+        self._selection_mode[section] = True
+        self._selected[section].clear()
+        self._toolbars[section]["row"].set_visible(True)
+        self._sync_toolbar(section)
+        self._sections[section]["expander"].set_expanded(True)
+        self._apply_section_rows(section)
+
+    def exit_selection(self, section: str) -> None:
+        """Leave bulk selection mode for a content section."""
+        self._selection_mode[section] = False
+        self._selected[section].clear()
+        self._toolbars[section]["row"].set_visible(False)
+        self._apply_section_rows(section)
+
+    def _on_row_selected(
+        self, section: str, filename: str, active: bool
+    ) -> None:
+        """Update the selection set of a section."""
+        if not self._selection_mode.get(section):
+            return
+        if active:
+            self._selected[section].add(filename)
+        else:
+            self._selected[section].discard(filename)
+        self._sync_toolbar(section)
+
+    def _sync_toolbar(self, section: str) -> None:
+        """Update selection toolbar labels and button availability."""
+        toolbar = self._toolbars[section]
+        pending = self._sections[section]["pending"]
+        items = pending[1] if pending else []
+        selected = self._selected[section]
+        all_selected = bool(items) and all(
+            item["filename"] in selected for item in items
+        )
+        toolbar["row"].set_title(i18n.t("selected_count", count=len(selected)))
+        self._syncing_toolbar = True
+        toolbar["select_all"].set_active(all_selected)
+        toolbar["select_all"].set_sensitive(bool(items))
+        self._syncing_toolbar = False
+        for key in ("enable", "disable", "delete"):
+            toolbar[key].set_sensitive(bool(selected))
+
+    def _on_select_all(self, section: str, active: bool) -> None:
+        """Select or deselect all items of a section."""
+        if self._syncing_toolbar:
+            return
+        pending = self._sections[section]["pending"]
+        items = pending[1] if pending else []
+        if active:
+            self._selected[section] = {item["filename"] for item in items}
+        else:
+            self._selected[section].clear()
+        self._apply_section_rows(section)
+        self._sync_toolbar(section)
+
+    def _bulk_enabled(self, section: str, enabled: bool) -> None:
+        """Enable or disable all selected items."""
+        filenames = list(self._selected[section])
+        if not filenames:
+            return
+        self.exit_selection(section)
+        self.on_set_enabled_many(section, filenames, enabled)
+
+    def _bulk_delete(self, section: str) -> None:
+        """Delete all selected items."""
+        filenames = list(self._selected[section])
+        if not filenames:
+            return
+        self.exit_selection(section)
+        self.on_delete_many(section, filenames)
+
     def collapse_content(self) -> None:
         """Collapse content lists before switching profiles."""
         for source in self._render_sources.values():
             GLib.source_remove(source)
         self._render_sources.clear()
+        self._content_rows.clear()
+        for section in self._sections:
+            self._selection_mode[section] = False
+            self._selected[section].clear()
+            self._update_available[section].clear()
+            self._toolbars[section]["row"].set_visible(False)
         self.mods_row.set_expanded(False)
         self.resourcepacks_row.set_expanded(False)
 
-    def _mods_expanded(self, *_args) -> None:
-        """Render pending mods when the expander is opened."""
-        if self.mods_row.get_expanded() and self._pending_mods:
-            profile, mods, on_toggle = self._pending_mods
-            self._render(
-                profile,
-                self.mods_row,
-                self._mod_rows,
-                mods,
-                "mods",
-                config.cfg.icons.mod,
-                i18n.cfg.no_mods,
-                i18n.cfg.update_mod,
-                i18n.cfg.delete_mod,
-                on_toggle,
-                self.on_update_mod,
-                self.on_delete_mod,
-            )
-
-    def _resourcepacks_expanded(self, *_args) -> None:
-        """Render pending resource packs when the expander is opened."""
-        if (
-            self.resourcepacks_row.get_expanded()
-            and self._pending_resourcepacks
-        ):
-            profile, resourcepacks, on_toggle = self._pending_resourcepacks
-            self._render(
-                profile,
-                self.resourcepacks_row,
-                self._resourcepack_rows,
-                resourcepacks,
-                "resourcepacks",
-                config.cfg.icons.resourcepack,
-                i18n.cfg.no_resourcepacks,
-                i18n.cfg.update_resourcepack,
-                i18n.cfg.delete_resourcepack,
-                on_toggle,
-                self.on_update_resourcepack,
-                self.on_delete_resourcepack,
-            )
+    def _expanded(self, section: str) -> None:
+        """Render pending content when its expander is opened."""
+        state = self._sections[section]
+        if state["expander"].get_expanded() and state["pending"]:
+            profile, items, on_toggle = state["pending"]
+            self._render(profile, section, items, on_toggle)
 
     def set_mods(
         self,
@@ -277,14 +533,13 @@ class InstancePage(Gtk.Box):
     ) -> None:
         """Render the mod list."""
         self.mods_row.set_visible(self.loader != config.cfg.loaders.vanilla)
-        self._pending_mods = (profile, mods, on_toggle)
-        self.mods_row.set_subtitle(
-            f"{len(mods)} {i18n.cfg.installed_suffix}"
-            if mods
-            else i18n.cfg.no_mods
+        self._set_content(
+            config.cfg.content.sections.mods,
+            profile,
+            mods,
+            on_toggle,
+            i18n.cfg.no_mods,
         )
-        if self.mods_row.get_visible() and self.mods_row.get_expanded():
-            self._mods_expanded()
 
     def set_resourcepacks(
         self,
@@ -294,43 +549,63 @@ class InstancePage(Gtk.Box):
     ) -> None:
         """Render the resource pack list."""
         self.resourcepacks_row.set_visible(True)
-        self._pending_resourcepacks = (profile, resourcepacks, on_toggle)
-        self.resourcepacks_row.set_subtitle(
-            f"{len(resourcepacks)} {i18n.cfg.installed_suffix}"
-            if resourcepacks
-            else i18n.cfg.no_resourcepacks
+        self._set_content(
+            config.cfg.content.sections.resourcepacks,
+            profile,
+            resourcepacks,
+            on_toggle,
+            i18n.cfg.no_resourcepacks,
         )
-        if self.resourcepacks_row.get_expanded():
-            self._resourcepacks_expanded()
+
+    def _set_content(
+        self,
+        section: str,
+        profile: str | None,
+        items: list[dict],
+        on_toggle: Callable[[str], None],
+        empty_text: str,
+    ) -> None:
+        """Store pending content and refresh its expander."""
+        state = self._sections[section]
+        state["pending"] = (profile, items, on_toggle)
+        valid = {item["filename"] for item in items}
+        self._selected[section] &= valid
+        bases = {self._base(name) for name in valid}
+        self._update_available[section] &= bases
+        state["expander"].set_subtitle(
+            f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
+        )
+        if self._selection_mode[section]:
+            self._sync_toolbar(section)
+        if state["expander"].get_visible() and state["expander"].get_expanded():
+            self._expanded(section)
 
     def _render(
         self,
         profile: str | None,
-        expander: Adw.ExpanderRow,
-        rows: list[Adw.ActionRow],
+        section: str,
         items: list[dict],
-        key: str,
-        icon_name: str,
-        empty_text: str,
-        update_tooltip: str,
-        delete_tooltip: str,
         on_toggle: Callable[[str], None],
-        on_update: Callable[[str], None],
-        on_delete: Callable[[str], None],
     ) -> None:
         """Schedule a content list in small idle batches."""
+        state = self._sections[section]
+        expander = state["expander"]
+        rows = state["rows"]
         signature = tuple(
-            (item["filename"], item["enabled"], item.get("project_id"))
+            (
+                item["filename"],
+                item["enabled"],
+                item.get("project_id"),
+                item.get("version_id"),
+            )
             for item in items
         )
-        expander.set_subtitle(
-            f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
-        )
-        for row in rows:
-            expander.remove(row)
+        for content_row in rows:
+            expander.remove(content_row.row)
         rows.clear()
 
-        cache_key = (profile or "", key)
+        cache_key = (profile or "", section)
+        self._content_rows[cache_key] = {}
         old_source = self._render_sources.pop(cache_key, None)
         if old_source is not None:
             GLib.source_remove(old_source)
@@ -338,7 +613,7 @@ class InstancePage(Gtk.Box):
         source = cached[1] if cached and cached[0] == signature else None
         if source is None:
             source_items = items
-            new_rows: list[Adw.ActionRow] = []
+            new_rows: list[ContentRow] = []
         else:
             source_items = source
             new_rows = []
@@ -349,12 +624,13 @@ class InstancePage(Gtk.Box):
             "index": 0,
             "cache_key": cache_key,
             "signature": signature,
-            "icon_name": icon_name,
-            "update_tooltip": update_tooltip,
-            "delete_tooltip": delete_tooltip,
+            "section": section,
+            "icon_name": state["icon_name"],
+            "update_tooltip": state["update_tooltip"],
+            "delete_tooltip": state["delete_tooltip"],
             "on_toggle": on_toggle,
-            "on_update": on_update,
-            "on_delete": on_delete,
+            "on_update": state["on_update"],
+            "on_delete": state["on_delete"],
             "create": source is None,
             "new_rows": new_rows,
         }
@@ -374,6 +650,7 @@ class InstancePage(Gtk.Box):
             if job["create"]:
                 item_row = self._create_row(
                     item,
+                    job["section"],
                     job["icon_name"],
                     job["update_tooltip"],
                     job["delete_tooltip"],
@@ -383,8 +660,12 @@ class InstancePage(Gtk.Box):
                 )
             else:
                 item_row = item
-            job["expander"].add_row(item_row)
+            self._apply_row_state(cache_key, item_row)
+            job["expander"].add_row(item_row.row)
             job["rows"].append(item_row)
+            self._content_rows.setdefault(cache_key, {})[item_row.filename] = (
+                item_row
+            )
             job["new_rows"].append(item_row)
         job["index"] = end
         if end < len(job["items"]):
@@ -398,58 +679,50 @@ class InstancePage(Gtk.Box):
         self._render_sources.pop(cache_key, None)
         return False
 
+    def _apply_row_state(
+        self, cache_key: tuple[str, str], content_row: ContentRow
+    ) -> None:
+        """Apply selection mode, selection and update highlight to a row."""
+        section = cache_key[1]
+        content_row.set_selected(
+            content_row.filename in self._selected.get(section, set())
+        )
+        content_row.set_select_mode(self._selection_mode.get(section, False))
+        content_row.set_update_available(
+            self._base(content_row.filename)
+            in self._update_available.get(section, set())
+        )
+
+    def _apply_section_rows(self, section: str) -> None:
+        """Re-apply visual state to rendered rows of a section."""
+        pending = self._sections[section]["pending"]
+        if not pending:
+            return
+        cache_key = (pending[0] or "", section)
+        for content_row in self._content_rows.get(cache_key, {}).values():
+            self._apply_row_state(cache_key, content_row)
+
     def _create_row(
         self,
         item: dict,
+        section: str,
         icon_name: str,
         update_tooltip: str,
         delete_tooltip: str,
         on_toggle: Callable[[str], None],
         on_update: Callable[[str], None],
         on_delete: Callable[[str], None],
-    ) -> Adw.ActionRow:
+    ) -> ContentRow:
         """Create one content row with its controls."""
-        row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
-        image = Gtk.Image.new_from_icon_name(icon_name)
-        if item["icon_bytes"]:
-            with contextlib.suppress(GLib.Error):
-                image.set_from_pixbuf(pixbuf_from_bytes(item["icon_bytes"]))
-        row.add_prefix(image)
-        switch = Gtk.Switch(active=item["enabled"], valign=Gtk.Align.CENTER)
-        switch.connect(
-            "state-set",
-            lambda _switch, _state, name=item["filename"]: (
-                on_toggle(name),
-                False,
-            )[1],
+        return ContentRow(
+            item,
+            icon_name,
+            update_tooltip,
+            delete_tooltip,
+            on_toggle,
+            on_update,
+            on_delete,
+            lambda filename, active: self._on_row_selected(
+                section, filename, active
+            ),
         )
-        suffix = Gtk.Box(
-            spacing=config.cfg.layout.row_spacing,
-            halign=Gtk.Align.END,
-        )
-        if on_update:
-            update_btn = Gtk.Button(
-                icon_name=config.cfg.icons.update_content,
-                tooltip_text=update_tooltip,
-                valign=Gtk.Align.CENTER,
-            )
-            update_btn.add_css_class("flat")
-            update_btn.connect(
-                "clicked",
-                lambda _button, name=item["filename"]: on_update(name),
-            )
-            suffix.append(update_btn)
-        delete_btn = Gtk.Button(
-            icon_name=config.cfg.icons.remove,
-            tooltip_text=delete_tooltip,
-            valign=Gtk.Align.CENTER,
-        )
-        delete_btn.add_css_class("flat")
-        delete_btn.connect(
-            "clicked",
-            lambda _button, name=item["filename"]: on_delete(name),
-        )
-        suffix.append(delete_btn)
-        suffix.append(switch)
-        row.add_suffix(suffix)
-        return row
