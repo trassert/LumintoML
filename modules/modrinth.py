@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import zipfile
 from typing import TYPE_CHECKING
 
@@ -33,14 +34,22 @@ class ModrinthService:
 
     def __init__(self) -> None:
         self.base = config.cfg.modrinth.api_url
-        self.session = requests.Session()
-        self.session.headers["User-Agent"] = config.cfg.modrinth.user_agent
+        self._local = threading.local()
+
+    def _session(self) -> requests.Session:
+        """Return the keep-alive session of the current thread."""
+        session = getattr(self._local, "session", None)
+        if session is None:
+            session = requests.Session()
+            session.headers["User-Agent"] = config.cfg.modrinth.user_agent
+            self._local.session = session
+        return session
 
     def _request(
         self, url: str, params: dict | None = None
     ) -> requests.Response:
         """Perform a GET request and raise on HTTP errors."""
-        response = self.session.get(
+        response = self._session().get(
             url, params=params, timeout=config.cfg.modrinth.timeout
         )
         response.raise_for_status()

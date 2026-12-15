@@ -103,6 +103,7 @@ content:
   project_key: project_id
   version_key: version_id
   version_number_key: version_number
+  check_workers: 8
 
 mrpack:
   dependencies: dependencies

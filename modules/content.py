@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import TYPE_CHECKING
 
 from modules import config, i18n
@@ -28,6 +30,7 @@ class ContentManager:
         self.profiles = profiles
         self.modrinth = modrinth
         self._cache: dict[str, dict] = {}
+        self._index_lock = threading.RLock()
 
     def mods(self, profile: str | None) -> list[dict]:
         """Return mod files of a profile."""
@@ -228,41 +231,63 @@ class ContentManager:
         total = len(items)
         if progress:
             progress(0, total)
-        disabled_ext = config.cfg.files.disabled_ext
-        result = []
-        for index, item in enumerate(items, 1):
-            filename = item["filename"]
-            path = self._directory(profile, directory) / filename
-            try:
-                project_id, version_id, version_number = self._resolve_source(
-                    profile, section, path, filename
-                )
-                if project_id and version_id:
-                    latest = self.modrinth.latest_version(
-                        project_id, loader, game_version
-                    )
-                    if latest["id"] != version_id:
-                        old_version = version_number or self._version_number(
-                            version_id
-                        )
-                        result.append(
-                            {
-                                "filename": filename,
-                                "base": filename.removesuffix(disabled_ext),
-                                "title": item["title"],
-                                "old_version": old_version,
-                                "new_version": latest.get(
-                                    "version_number", latest["id"]
-                                ),
-                                "version_data": latest,
-                            }
-                        )
-            except (ModrinthError, ModrinthFileNotFound):
-                pass
-            finally:
+        if not total:
+            return []
+        results: list[dict | None] = [None] * total
+        workers = max(1, min(config.cfg.content.check_workers, total))
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = {
+                executor.submit(
+                    self._check_update,
+                    profile,
+                    section,
+                    directory,
+                    item,
+                    loader,
+                    game_version,
+                ): index
+                for index, item in enumerate(items)
+            }
+            for checked, future in enumerate(as_completed(futures), 1):
+                results[futures[future]] = future.result()
                 if progress:
-                    progress(index, total)
-        return result
+                    progress(checked, total)
+        return [entry for entry in results if entry]
+
+    def _check_update(
+        self,
+        profile: str,
+        section: str,
+        directory: str,
+        item: dict,
+        loader: str | None,
+        game_version: str | None,
+    ) -> dict | None:
+        """Check one content file for a newer compatible version."""
+        filename = item["filename"]
+        path = self._directory(profile, directory) / filename
+        try:
+            project_id, version_id, version_number = self._resolve_source(
+                profile, section, path, filename
+            )
+            if not project_id or not version_id:
+                return None
+            latest = self.modrinth.latest_version(
+                project_id, loader, game_version
+            )
+            if latest["id"] == version_id:
+                return None
+            old_version = version_number or self._version_number(version_id)
+            return {
+                "filename": filename,
+                "base": filename.removesuffix(config.cfg.files.disabled_ext),
+                "title": item["title"],
+                "old_version": old_version,
+                "new_version": latest.get("version_number", latest["id"]),
+                "version_data": latest,
+            }
+        except (ModrinthError, ModrinthFileNotFound):
+            return None
 
     def _version_number(self, version_id: str | None) -> str:
         """Resolve a human-readable version number for a version ID."""
@@ -440,11 +465,13 @@ class ContentManager:
         return {}
 
     def _write_index(self, profile: str, index: dict) -> None:
-        """Persist the content source index."""
+        """Persist the content source index atomically."""
         path = self._index_path(profile)
         if any(index.values()):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(index, indent=2), encoding="utf-8")
+            tmp = path.with_name(path.name + config.cfg.files.tmp_suffix)
+            tmp.write_text(json.dumps(index, indent=2), encoding="utf-8")
+            tmp.replace(path)
         elif path.exists():
             path.unlink()
 
@@ -503,29 +530,31 @@ class ContentManager:
         version_number: str | None = None,
     ) -> None:
         """Record the Modrinth source of an installed content file."""
-        index = self._index(profile)
-        base = filename.removesuffix(config.cfg.files.disabled_ext)
-        source = {
-            config.cfg.content.project_key: project_id,
-            config.cfg.content.version_key: version_id,
-        }
-        if version_number:
-            source[config.cfg.content.version_number_key] = version_number
-        index.setdefault(section, {})[base] = source
-        self._write_index(profile, index)
+        with self._index_lock:
+            index = self._index(profile)
+            base = filename.removesuffix(config.cfg.files.disabled_ext)
+            source = {
+                config.cfg.content.project_key: project_id,
+                config.cfg.content.version_key: version_id,
+            }
+            if version_number:
+                source[config.cfg.content.version_number_key] = version_number
+            index.setdefault(section, {})[base] = source
+            self._write_index(profile, index)
 
     def _forget_source(self, profile: str, section: str, filename: str) -> None:
         """Drop a content file from the Modrinth source index."""
-        index = self._index(profile)
-        entries = index.get(section)
-        if not entries:
-            return
-        base = filename.removesuffix(config.cfg.files.disabled_ext)
-        if entries.pop(base, None) is None:
-            return
-        if not entries:
-            index.pop(section, None)
-        self._write_index(profile, index)
+        with self._index_lock:
+            index = self._index(profile)
+            entries = index.get(section)
+            if not entries:
+                return
+            base = filename.removesuffix(config.cfg.files.disabled_ext)
+            if entries.pop(base, None) is None:
+                return
+            if not entries:
+                index.pop(section, None)
+            self._write_index(profile, index)
 
     def _rp_index_path(self, profile: str) -> Path:
         """Return path to the resource pack display-name index."""
