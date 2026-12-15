@@ -58,6 +58,8 @@ class InstancePage(Gtk.Box):
         self._pending_resourcepacks: (
             tuple[str | None, list[dict], Callable] | None
         ) = None
+        self._render_sources: dict[tuple[str, str], int] = {}
+        self._render_jobs: dict[tuple[str, str], dict] = {}
 
         self.switcher = Adw.ToggleGroup(
             homogeneous=True, can_shrink=True, halign=Gtk.Align.CENTER
@@ -216,6 +218,9 @@ class InstancePage(Gtk.Box):
 
     def collapse_content(self) -> None:
         """Collapse content lists before switching profiles."""
+        for source in self._render_sources.values():
+            GLib.source_remove(source)
+        self._render_sources.clear()
         self.mods_row.set_expanded(False)
         self.resourcepacks_row.set_expanded(False)
 
@@ -303,7 +308,7 @@ class InstancePage(Gtk.Box):
         on_toggle: Callable[[str], None],
         on_delete: Callable[[str], None],
     ) -> None:
-        """Render a content list into an expander row."""
+        """Schedule a content list in small idle batches."""
         signature = tuple((item["filename"], item["enabled"]) for item in items)
         expander.set_subtitle(
             f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
@@ -313,46 +318,107 @@ class InstancePage(Gtk.Box):
         rows.clear()
 
         cache_key = (profile or "", key)
+        old_source = self._render_sources.pop(cache_key, None)
+        if old_source is not None:
+            GLib.source_remove(old_source)
         cached = self._render_cache.get(cache_key)
-        if cached and cached[0] == signature:
-            for row in cached[1]:
-                expander.add_row(row)
-            rows.extend(cached[1])
-            return
+        source = cached[1] if cached and cached[0] == signature else None
+        if source is None:
+            source_items = items
+            new_rows: list[Adw.ActionRow] = []
+        else:
+            source_items = source
+            new_rows = []
+        self._render_jobs[cache_key] = {
+            "expander": expander,
+            "rows": rows,
+            "items": source_items,
+            "index": 0,
+            "cache_key": cache_key,
+            "signature": signature,
+            "icon_name": icon_name,
+            "delete_tooltip": delete_tooltip,
+            "on_toggle": on_toggle,
+            "on_delete": on_delete,
+            "create": source is None,
+            "new_rows": new_rows,
+        }
+        self._render_sources[cache_key] = GLib.idle_add(
+            self._render_batch, cache_key
+        )
 
-        for item in items:
-            row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
-            image = Gtk.Image.new_from_icon_name(icon_name)
-            if item["icon_bytes"]:
-                with contextlib.suppress(GLib.Error):
-                    image.set_from_pixbuf(pixbuf_from_bytes(item["icon_bytes"]))
-            row.add_prefix(image)
+    def _render_batch(self, cache_key: tuple[str, str]) -> bool:
+        """Create or attach one batch of content rows."""
+        job = self._render_jobs.get(cache_key)
+        if job is None:
+            self._render_sources.pop(cache_key, None)
+            return False
+        batch = config.cfg.layout.render_batch_size
+        end = min(job["index"] + batch, len(job["items"]))
+        for item in job["items"][job["index"] : end]:
+            if job["create"]:
+                item_row = self._create_row(
+                    item,
+                    job["icon_name"],
+                    job["delete_tooltip"],
+                    job["on_toggle"],
+                    job["on_delete"],
+                )
+            else:
+                item_row = item
+            job["expander"].add_row(item_row)
+            job["rows"].append(item_row)
+            job["new_rows"].append(item_row)
+        job["index"] = end
+        if end < len(job["items"]):
+            return True
+        if job["create"]:
+            self._render_cache[cache_key] = (
+                job["signature"],
+                list(job["rows"]),
+            )
+        self._render_jobs.pop(cache_key, None)
+        self._render_sources.pop(cache_key, None)
+        return False
 
-            switch = Gtk.Switch(active=item["enabled"], valign=Gtk.Align.CENTER)
-            switch.connect(
-                "state-set",
-                lambda _switch, _state, name=item["filename"]: (
-                    on_toggle(name),
-                    False,
-                )[1],
-            )
-            delete_btn = Gtk.Button(
-                icon_name=config.cfg.icons.remove,
-                tooltip_text=delete_tooltip,
-                valign=Gtk.Align.CENTER,
-            )
-            delete_btn.add_css_class("flat")
-            delete_btn.connect(
-                "clicked",
-                lambda _button, name=item["filename"]: on_delete(name),
-            )
-            suffix = Gtk.Box(
-                spacing=config.cfg.layout.row_spacing,
-                halign=Gtk.Align.END,
-            )
-            suffix.append(delete_btn)
-            suffix.append(switch)
-            row.add_suffix(suffix)
-            expander.add_row(row)
-            rows.append(row)
-        self._render_cache[cache_key] = (signature, list(rows))
+    def _create_row(
+        self,
+        item: dict,
+        icon_name: str,
+        delete_tooltip: str,
+        on_toggle: Callable[[str], None],
+        on_delete: Callable[[str], None],
+    ) -> Adw.ActionRow:
+        """Create one content row with its controls."""
+        row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
+        image = Gtk.Image.new_from_icon_name(icon_name)
+        if item["icon_bytes"]:
+            with contextlib.suppress(GLib.Error):
+                image.set_from_pixbuf(pixbuf_from_bytes(item["icon_bytes"]))
+        row.add_prefix(image)
+        switch = Gtk.Switch(active=item["enabled"], valign=Gtk.Align.CENTER)
+        switch.connect(
+            "state-set",
+            lambda _switch, _state, name=item["filename"]: (
+                on_toggle(name),
+                False,
+            )[1],
+        )
+        delete_btn = Gtk.Button(
+            icon_name=config.cfg.icons.remove,
+            tooltip_text=delete_tooltip,
+            valign=Gtk.Align.CENTER,
+        )
+        delete_btn.add_css_class("flat")
+        delete_btn.connect(
+            "clicked",
+            lambda _button, name=item["filename"]: on_delete(name),
+        )
+        suffix = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            halign=Gtk.Align.END,
+        )
+        suffix.append(delete_btn)
+        suffix.append(switch)
+        row.add_suffix(suffix)
+        return row

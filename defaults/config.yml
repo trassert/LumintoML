@@ -59,6 +59,7 @@ layout:
   group_spacing: 12
   row_spacing: 8
   list_spacing: 4
+  render_batch_size: 10
   search_debounce: 300
 
 loaders:
