@@ -1,0 +1,49 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: LumintoML
+Label: LumintoML
+Suite: stable
+Codename: stable
+Architectures: all amd64 arm64 i386 armhf
+Components: main
+Description: LumintoML APT repository
+Date: Wed, 16 Dec 2026 20:22:58 +0000
+MD5Sum:
+ 44082143975334274bf343eece32584c 3438 main/binary-all/Packages
+ 0966865071e93a9b7b16ea9f0c5abb0a 946 main/binary-all/Packages.gz
+ 44082143975334274bf343eece32584c 3438 main/binary-amd64/Packages
+ 0966865071e93a9b7b16ea9f0c5abb0a 946 main/binary-amd64/Packages.gz
+ 44082143975334274bf343eece32584c 3438 main/binary-arm64/Packages
+ 0966865071e93a9b7b16ea9f0c5abb0a 946 main/binary-arm64/Packages.gz
+ 44082143975334274bf343eece32584c 3438 main/binary-i386/Packages
+ 0966865071e93a9b7b16ea9f0c5abb0a 946 main/binary-i386/Packages.gz
+ 44082143975334274bf343eece32584c 3438 main/binary-armhf/Packages
+ 0966865071e93a9b7b16ea9f0c5abb0a 946 main/binary-armhf/Packages.gz
+SHA256:
+ 9caa561b5d08b4e647870adee19bf65fc7d011444553af2d581665bce9f00bdb 3438 main/binary-all/Packages
+ 1685b2eaa33e0982f86062deaea818fe678637fd00a271b041a73461d9ce30d8 946 main/binary-all/Packages.gz
+ 9caa561b5d08b4e647870adee19bf65fc7d011444553af2d581665bce9f00bdb 3438 main/binary-amd64/Packages
+ 1685b2eaa33e0982f86062deaea818fe678637fd00a271b041a73461d9ce30d8 946 main/binary-amd64/Packages.gz
+ 9caa561b5d08b4e647870adee19bf65fc7d011444553af2d581665bce9f00bdb 3438 main/binary-arm64/Packages
+ 1685b2eaa33e0982f86062deaea818fe678637fd00a271b041a73461d9ce30d8 946 main/binary-arm64/Packages.gz
+ 9caa561b5d08b4e647870adee19bf65fc7d011444553af2d581665bce9f00bdb 3438 main/binary-i386/Packages
+ 1685b2eaa33e0982f86062deaea818fe678637fd00a271b041a73461d9ce30d8 946 main/binary-i386/Packages.gz
+ 9caa561b5d08b4e647870adee19bf65fc7d011444553af2d581665bce9f00bdb 3438 main/binary-armhf/Packages
+ 1685b2eaa33e0982f86062deaea818fe678637fd00a271b041a73461d9ce30d8 946 main/binary-armhf/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEa3lFtc0/5DuC5Oa2LI5fm6a6RykFAmsi8yMACgkQLI5fm6a6
+RymAyQ/+JI4hDmr+aZ0mounBiell6zsF3k7L828lYzJ+/QOijbAeLwyAwQ6/BmBh
+PhXz/W2xx9Pd7tmMQ9Q/w5KhTCO3DN1NTi4Ye6Bo0T+kqFzSdD+CsnfVEYZF/MYB
+KqATToRQpjjHzr9HP4T1GS0qcMsIgJrC9hFvyFMzXx3mMX0v9C/Kqbni9oaaPs4E
+/GztXwsqyh8xl4bSwJNjKbJ1Ks5z0TVPHy+8zSpOfEzi14auhiVnG/JDu8GmRMnS
+bDC/qPThQwfOysr/LkYO2F7kQtjkrbnik6K6UBM8QhHpq/p50FY0tDxcsKPQIpDY
+IZkh+kE+ZScaxAEn3J/o+ZIUVID3In0NX1uJCnTiTFLKBVBc98sgRoLesoyMWAQ5
+vWIyVCqIlFGmlUmQvwy/BKwzHas6vfnpjV8INpedhoA97LwgTbpTy4cU1rPPRvzo
+cp90VOlEVLKXyeFp/6uj0OrCW0aUL2GA0qAyojlItnKnUhL/P/3Z9QN6fT0aqvNw
+t719fv2oJIs4fr8R3m8OvY5j9Atb3+GwsaWRb668MS0Wd/8MiP1AnQr/ye6539KZ
+kanW0uJFzMXIvivinv40461KGO6n+gyb8199eUWoVxe9uFYybtdXoIhKGUnya7A/
+5g/OAd0J1v01JigyzhhQjdHJuHGiDk7AsI7OgTHatep8t9PxfWM=
+=03CQ
+-----END PGP SIGNATURE-----
