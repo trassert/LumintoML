@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import TYPE_CHECKING
 
@@ -248,7 +249,12 @@ class ContentManager:
         self._invalidate()
 
     def download_mod(
-        self, profile: str, project_id: str, loader: str, version: str
+        self,
+        profile: str,
+        project_id: str,
+        loader: str,
+        version: str,
+        progress: Callable[[int, int], None] | None = None,
     ) -> Path:
         """Download a mod from Modrinth for a profile."""
         path, version_data = self.modrinth.download(
@@ -256,6 +262,7 @@ class ContentManager:
             loader,
             version,
             self._directory(profile, config.cfg.files.mods_dir),
+            progress,
         )
         self._record(
             profile,
@@ -267,6 +274,60 @@ class ContentManager:
         )
         self._invalidate()
         return path
+
+    def install_mod_version(
+        self,
+        profile: str,
+        project_id: str,
+        version_data: dict,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Path:
+        """Install a specific Modrinth version of a mod into a profile."""
+        path = self.modrinth.download_version(
+            version_data,
+            self._directory(profile, config.cfg.files.mods_dir),
+            progress,
+        )
+        self._record(
+            profile,
+            config.cfg.content.sections.mods,
+            path.name,
+            project_id,
+            version_data["id"],
+            version_data.get("version_number"),
+        )
+        self._invalidate()
+        return path
+
+    def mod_versions(
+        self, profile: str, filename: str, loader: str, game_version: str
+    ) -> list[dict]:
+        """Return compatible Modrinth versions of an installed mod."""
+        section = config.cfg.content.sections.mods
+        path = self._directory(profile, config.cfg.files.mods_dir) / filename
+        project_id, _, _ = self._resolve_source(
+            profile, section, path, filename
+        )
+        if not project_id:
+            return []
+        return self.modrinth.versions(project_id, loader, game_version)
+
+    def change_mod_version(
+        self,
+        profile: str,
+        filename: str,
+        version_data: dict,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> str | None:
+        """Replace an installed mod with a chosen Modrinth version."""
+        return self._update(
+            profile,
+            config.cfg.content.sections.mods,
+            config.cfg.files.mods_dir,
+            filename,
+            version_data=version_data,
+            progress=progress,
+        )
 
     def download_resourcepack(
         self, profile: str, project_id: str, title: str | None = None
@@ -372,6 +433,111 @@ class ContentManager:
         except Exception:
             return version_id
         return data.get("version_number", version_id)
+
+    def missing_dependencies(
+        self, profile: str, loader: str, game_version: str
+    ) -> list[dict]:
+        """Return required Modrinth dependencies missing from a profile."""
+        mods = self.mods(profile)
+        installed = {
+            mod.get("project_id") for mod in mods if mod.get("project_id")
+        }
+        missing: list[dict] = []
+        seen = set(installed)
+        queue = deque(
+            mod.get("version_id") for mod in mods if mod.get("version_id")
+        )
+        while queue:
+            dependencies = self._dependencies(queue.popleft())
+            for dependency in dependencies:
+                project_id = dependency.get("project_id")
+                if project_id in seen:
+                    continue
+                version_data = self._dependency_version(
+                    dependency, loader, game_version
+                )
+                if not version_data:
+                    continue
+                project_id = version_data.get("project_id") or project_id
+                seen.add(project_id)
+                missing.append(
+                    {
+                        "project_id": project_id,
+                        "title": self._project_title(project_id),
+                        "version_data": version_data,
+                    }
+                )
+                queue.append(version_data.get("id"))
+        return missing
+
+    def _dependencies(self, version_id: str) -> list[dict]:
+        """Return required dependencies of a Modrinth version."""
+        try:
+            data = self.modrinth.version(version_id)
+        except Exception:
+            return []
+        return [
+            dependency
+            for dependency in data.get(config.cfg.content.dependencies_key, [])
+            if dependency.get(config.cfg.content.dependency_type_key)
+            == config.cfg.content.required_dependency
+        ]
+
+    def _dependency_version(
+        self, dependency: dict, loader: str, game_version: str
+    ) -> dict | None:
+        """Return a dependency version, preferring the pinned one."""
+        version_id = dependency.get(config.cfg.content.version_key)
+        try:
+            if version_id:
+                return self.modrinth.version(version_id)
+            project_id = dependency.get(config.cfg.content.project_key)
+            if project_id:
+                return self.modrinth.latest_version(
+                    project_id, loader, game_version
+                )
+        except Exception:
+            return None
+        return None
+
+    def _project_title(self, project_id: str) -> str:
+        """Return the display title of a Modrinth project."""
+        try:
+            return self.modrinth.project(project_id).get("title", project_id)
+        except Exception:
+            return project_id
+
+    def install_dependencies(
+        self,
+        profile: str,
+        entries: list[dict],
+        progress: Callable[[int, int], None] | None = None,
+    ) -> int:
+        """Download the listed missing dependencies and return the count."""
+        directory = self._directory(profile, config.cfg.files.mods_dir)
+        total = len(entries)
+        if progress:
+            progress(0, total)
+        installed = 0
+        for index, entry in enumerate(entries, 1):
+            try:
+                version_data = entry["version_data"]
+                path = self.modrinth.download_version(version_data, directory)
+            except Exception:
+                continue
+            self._record(
+                profile,
+                config.cfg.content.sections.mods,
+                path.name,
+                entry["project_id"],
+                version_data["id"],
+                version_data.get("version_number"),
+            )
+            installed += 1
+            if progress:
+                progress(index, total)
+        self._invalidate()
+        return installed
 
     def update_entries(
         self,
@@ -485,6 +651,7 @@ class ContentManager:
         loader: str | None = None,
         game_version: str | None = None,
         version_data: dict | None = None,
+        progress: Callable[[int, int], None] | None = None,
     ) -> str | None:
         """Replace outdated content with its latest compatible file."""
         directory_path = self._directory(profile, directory)
@@ -502,7 +669,9 @@ class ContentManager:
             return None
 
         old_enabled = not old_path.name.endswith(config.cfg.files.disabled_ext)
-        new_path = self.modrinth.download_version(version_data, directory_path)
+        new_path = self.modrinth.download_version(
+            version_data, directory_path, progress
+        )
         if new_path != old_path and old_path.exists():
             old_path.unlink()
         if not old_enabled:

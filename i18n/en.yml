@@ -17,6 +17,17 @@ delete_mod: Delete mod
 delete_mod_heading: Delete Mod
 update_mod: Update mod
 mod_updated: "Mod “{filename}” updated"
+change_version: Change version
+versions_title: Mod versions
+loading_versions_list: Loading versions…
+no_versions: No versions available
+current_version: current
+install_this_version: Install selected
+install_latest: Install latest
+downloading_mod: Downloading mod…
+version_changed: "Mod “{filename}” version changed"
+version_install_failed: "Version download failed: {error}"
+versions_load_failed: "Failed to load versions: {error}"
 resourcepacks: Resource Packs
 no_resourcepacks: No resource packs in resourcepacks folder
 delete_resourcepack: Delete resource pack
@@ -28,6 +39,15 @@ update_failed: "Update failed: {error}"
 not_on_modrinth: "Not found on Modrinth: {filename}"
 content_actions: Content actions
 check_updates: Check updates
+check_dependencies: Check dependencies
+dependencies_title: Mod dependencies
+checking_dependencies: Checking dependencies…
+no_dependencies: All dependencies are installed
+dependencies_found_heading: "The following dependencies will be installed:"
+downloading_dependencies: Downloading dependencies…
+dependencies_downloaded: "Dependencies installed: {count}"
+dependency_check_failed: "Dependency check failed: {error}"
+dependencies_failed: "Dependency install failed: {error}"
 update_all: Update all
 select_items: Select
 selected_count: "Selected: {count}"
@@ -116,6 +136,9 @@ no_compatible_version: "No compatible version for {project_id}"
 settings: Settings
 general: General
 select_language: Select application language
+java: Java
+use_ipv6: Use IPv6
+use_ipv6_tooltip: Try IPv6 when playing on servers
 search_failed: "Search failed: {error}"
 about: About
 version: Version

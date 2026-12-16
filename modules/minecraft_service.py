@@ -8,12 +8,16 @@ import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import minecraft_launcher_lib as mcl
 
 from modules import config
 from modules.content import ContentManager
 from modules.modrinth import ModrinthService
+
+if TYPE_CHECKING:
+    from modules.settings import Settings
 
 
 class ProfileService:
@@ -133,10 +137,11 @@ class ProfileService:
 class MinecraftService:
     """Profiles, versions and mod loaders."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, settings: Settings | None = None):
         self.modrinth = ModrinthService()
         self.profiles = ProfileService(root)
         self.content = ContentManager(self.profiles, self.modrinth)
+        self.settings = settings
         self._installed_cache: dict = {}
         self._versions_cache: dict[str, list[str]] = {}
         self._release_versions_cache: list[str] | None = None
@@ -300,6 +305,17 @@ class MinecraftService:
             new_lines.append(line)
         options_file.write_text("\n".join(new_lines), encoding="utf-8")
 
+    def _jvm_arguments(self) -> list[str]:
+        """Return extra JVM arguments from launcher settings."""
+        if not self.settings or not self.settings.get(
+            config.cfg.settings.java_ipv6_key
+        ):
+            return []
+        return [
+            config.cfg.java.prefer_ipv4_stack_arg,
+            config.cfg.java.prefer_ipv6_addresses_arg,
+        ]
+
     def launch(self, profile: str, install_id: str, user: dict) -> None:
         """Launch Minecraft."""
         self._update_options_resourcepacks(profile)
@@ -307,6 +323,7 @@ class MinecraftService:
             "username": user["name"],
             "uuid": user.get("uuid", config.cfg.offline.uuid),
             "token": user.get("token", config.cfg.offline.token),
+            "jvmArguments": self._jvm_arguments(),
         }
         directory = self.profiles.directory(profile)
         command = mcl.command.get_minecraft_command(

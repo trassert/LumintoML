@@ -50,6 +50,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     ):
         super().__init__(**kwargs)
         self.service = service
+        self.settings = service.settings
         self.busy = False
         self.installed_ids: set[str] = set()
         self.loader_version: str | None = None
@@ -88,11 +89,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.open_modrinth_dialog,
             self.content_actions.delete_mod,
             self.content_actions.update_mod,
+            self.content_actions.change_mod_version,
             self.open_resourcepack_dialog,
             self.content_actions.delete_resourcepack,
             self.content_actions.update_resourcepack,
             self.content_actions.check_updates,
             self.content_actions.update_all,
+            self.content_actions.check_dependencies,
             self.content_actions.delete_many,
             self.content_actions.set_enabled_many,
         )
@@ -215,7 +218,9 @@ class LauncherWindow(Adw.ApplicationWindow):
     def open_settings(self, *_args) -> None:
         """Open the settings window."""
         if self.settings_dialog is None:
-            self.settings_dialog = SettingsDialog(self, self.refresh_strings)
+            self.settings_dialog = SettingsDialog(
+                self, self.settings, self.refresh_strings
+            )
             self.settings_dialog.connect("close-request", self._settings_closed)
         self.settings_dialog.present()
 
@@ -524,7 +529,7 @@ class LauncherApp(Adw.Application):
         settings = Settings(root / config.cfg.files.state_file)
         i18n.init(settings)
         LauncherWindow(
-            MinecraftService(root),
+            MinecraftService(root, settings),
             UserManager(settings),
             application=app,
         ).present()

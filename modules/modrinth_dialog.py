@@ -13,6 +13,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.utils import pixbuf_from_bytes, run_async  # noqa: E402
+from modules.version_dialog import VersionDialog  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -251,16 +252,24 @@ class ModrinthDialog(_ModrinthSearchBase):
         )
 
     def _on_install(self, hit: dict) -> None:
-        """Download and install a mod."""
-        run_async(
-            lambda: self.service.content.download_mod(
-                self.profile,
-                hit["project_id"],
-                self.loader,
-                self.version,
+        """Open the version picker and install the chosen mod version."""
+        project_id = hit["project_id"]
+
+        def apply(version_data: dict, progress: Callable) -> str | None:
+            return self.service.content.install_mod_version(
+                self.profile, project_id, version_data, progress
+            ).name
+
+        VersionDialog(
+            self,
+            hit.get("title", ""),
+            lambda: self.modrinth.versions(
+                project_id, self.loader, self.version
             ),
+            apply,
+            None,
             self._installed,
-        )
+        ).present()
 
 
 class ResourcePackDialog(_ModrinthSearchBase):

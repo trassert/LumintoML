@@ -17,11 +17,18 @@ from modules.app_info import AppInfo  # noqa: E402
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from modules.settings import Settings
+
 
 class SettingsDialog(Adw.PreferencesWindow):
-    """Language preferences window."""
+    """Language and Java preferences window."""
 
-    def __init__(self, parent: Gtk.Window, on_changed: Callable[[], None]):
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        settings: Settings | None,
+        on_changed: Callable[[], None],
+    ):
         super().__init__(
             title=i18n.cfg.settings,
             transient_for=parent,
@@ -30,6 +37,7 @@ class SettingsDialog(Adw.PreferencesWindow):
             default_height=config.cfg.layout.settings_height,
         )
         self.on_changed = on_changed
+        self.settings = settings
         self.group = Adw.PreferencesGroup(title=i18n.cfg.general)
         self.row = Adw.ActionRow(title=i18n.cfg.language)
         self.row.set_subtitle(i18n.cfg.select_language)
@@ -46,6 +54,22 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.row.add_suffix(self.selector)
         self.group.add(self.row)
 
+        self.java_group = Adw.PreferencesGroup(title=i18n.cfg.java)
+        self.ipv6_row = Adw.ActionRow(title=i18n.cfg.use_ipv6)
+        self.ipv6_row.set_tooltip_text(i18n.cfg.use_ipv6_tooltip)
+        self.ipv6_row.set_subtitle(i18n.cfg.use_ipv6_tooltip)
+        self.ipv6_switch = Gtk.Switch(
+            valign=Gtk.Align.CENTER,
+            active=bool(
+                self.settings
+                and self.settings.get(config.cfg.settings.java_ipv6_key)
+            ),
+        )
+        self.ipv6_switch.connect("notify::active", self._on_ipv6_toggled)
+        self.ipv6_row.add_suffix(self.ipv6_switch)
+        self.ipv6_row.set_activatable_widget(self.ipv6_switch)
+        self.java_group.add(self.ipv6_row)
+
         self.info = AppInfo()
         self.about = Adw.PreferencesGroup(title=i18n.cfg.about)
         self.version_row = Adw.ActionRow(
@@ -61,6 +85,7 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         page = Adw.PreferencesPage()
         page.add(self.group)
+        page.add(self.java_group)
         page.add(self.about)
         self.add(page)
 
@@ -81,12 +106,23 @@ class SettingsDialog(Adw.PreferencesWindow):
             manager.set_locale(code)
         self.on_changed()
 
+    def _on_ipv6_toggled(self, switch: Gtk.Switch, _param) -> None:
+        """Persist the IPv6 preference."""
+        if self.settings:
+            self.settings.set(
+                config.cfg.settings.java_ipv6_key, switch.get_active()
+            )
+
     def apply_labels(self) -> None:
         """Re-apply translated labels after a locale change."""
         self.set_title(i18n.cfg.settings)
         self.group.set_title(i18n.cfg.general)
         self.row.set_title(i18n.cfg.language)
         self.row.set_subtitle(i18n.cfg.select_language)
+        self.java_group.set_title(i18n.cfg.java)
+        self.ipv6_row.set_title(i18n.cfg.use_ipv6)
+        self.ipv6_row.set_tooltip_text(i18n.cfg.use_ipv6_tooltip)
+        self.ipv6_row.set_subtitle(i18n.cfg.use_ipv6_tooltip)
         self.about.set_title(i18n.cfg.about)
         self.version_row.set_title(i18n.cfg.version)
         self.version_row.set_subtitle(self.info.version or i18n.cfg.unknown)

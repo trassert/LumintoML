@@ -103,6 +103,9 @@ content:
   project_key: project_id
   version_key: version_id
   version_number_key: version_number
+  dependencies_key: dependencies
+  dependency_type_key: dependency_type
+  required_dependency: required
   check_workers: 8
   versions_workers: 2
 
@@ -121,6 +124,7 @@ modrinth:
   search_limit: 20
   user_agent: "trassert/LumintoML/1.0 (trassert86@gmail.com)"
   timeout: 10
+  chunk_size: 65536
   project_types:
     mod: mod
     modpack: modpack
@@ -131,6 +135,7 @@ modrinth:
     version: "versions:{value}"
   paths:
     search: search
+    project: "project/{project}"
     versions: "project/{project}/version"
     version: "version/{version}"
     version_file: "version_file/{hash}"
@@ -140,6 +145,11 @@ settings:
   users_key: users
   active_key: active
   locale_key: locale
+  java_ipv6_key: java_ipv6
+
+java:
+  prefer_ipv4_stack_arg: "-Djava.net.preferIPv4Stack=false"
+  prefer_ipv6_addresses_arg: "-Djava.net.preferIPv6Addresses=true"
 
 distribution:
   flatpak_marker: /.flatpak-info
@@ -174,6 +184,7 @@ icons:
   select_all: edit-select-all-symbolic
   disable_content: list-remove-symbolic
   close: window-close-symbolic
+  versions: view-list-symbolic
 
 i18n:
   default_locale: en

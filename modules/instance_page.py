@@ -29,11 +29,13 @@ class InstancePage(Gtk.Box):
         on_add_mod: Callable,
         on_delete_mod: Callable[[str], None],
         on_update_mod: Callable[[str], None],
+        on_change_mod_version: Callable[[str], None],
         on_add_resourcepack: Callable,
         on_delete_resourcepack: Callable[[str], None],
         on_update_resourcepack: Callable[[str], None],
         on_check_updates: Callable[[str], None],
         on_update_all: Callable[[str], None],
+        on_check_dependencies: Callable,
         on_delete_many: Callable[[str, list[str]], None],
         on_set_enabled_many: Callable[[str, list[str], bool], None],
     ):
@@ -54,11 +56,13 @@ class InstancePage(Gtk.Box):
         self.on_add_mod = on_add_mod
         self.on_delete_mod = on_delete_mod
         self.on_update_mod = on_update_mod
+        self.on_change_mod_version = on_change_mod_version
         self.on_add_resourcepack = on_add_resourcepack
         self.on_delete_resourcepack = on_delete_resourcepack
         self.on_update_resourcepack = on_update_resourcepack
         self.on_check_updates = on_check_updates
         self.on_update_all = on_update_all
+        self.on_check_dependencies = on_check_dependencies
         self.on_delete_many = on_delete_many
         self.on_set_enabled_many = on_set_enabled_many
 
@@ -173,6 +177,8 @@ class InstancePage(Gtk.Box):
             "delete_tooltip": i18n.cfg.delete_mod,
             "on_update": self.on_update_mod,
             "on_delete": self.on_delete_mod,
+            "on_change_version": self.on_change_mod_version,
+            "change_version_tooltip": i18n.cfg.change_version,
         }
         self._sections[rp_section] = {
             "expander": self.resourcepacks_row,
@@ -183,6 +189,8 @@ class InstancePage(Gtk.Box):
             "delete_tooltip": i18n.cfg.delete_resourcepack,
             "on_update": self.on_update_resourcepack,
             "on_delete": self.on_delete_resourcepack,
+            "on_change_version": None,
+            "change_version_tooltip": None,
         }
 
         group = Adw.PreferencesGroup()
@@ -200,10 +208,19 @@ class InstancePage(Gtk.Box):
             spacing=config.cfg.layout.list_spacing,
         )
         popover = Gtk.Popover(child=box)
-        actions = (
+        actions = [
             (i18n.cfg.check_updates, lambda: self.on_check_updates(section)),
             (i18n.cfg.update_all, lambda: self.on_update_all(section)),
-            (i18n.cfg.select_items, lambda: self.select_mode(section)),
+        ]
+        if section == config.cfg.content.sections.mods:
+            actions.append(
+                (
+                    i18n.cfg.check_dependencies,
+                    lambda: self.on_check_dependencies(),
+                )
+            )
+        actions.append(
+            (i18n.cfg.select_items, lambda: self.select_mode(section))
         )
         for label, callback in actions:
             button = Gtk.Button(label=label)
@@ -311,6 +328,9 @@ class InstancePage(Gtk.Box):
         self._menus[rp_section].set_tooltip_text(i18n.cfg.content_actions)
         self._sections[mods_section]["update_tooltip"] = i18n.cfg.update_mod
         self._sections[mods_section]["delete_tooltip"] = i18n.cfg.delete_mod
+        self._sections[mods_section]["change_version_tooltip"] = (
+            i18n.cfg.change_version
+        )
         self._sections[rp_section]["update_tooltip"] = (
             i18n.cfg.update_resourcepack
         )
@@ -653,6 +673,8 @@ class InstancePage(Gtk.Box):
             "on_toggle": on_toggle,
             "on_update": state["on_update"],
             "on_delete": state["on_delete"],
+            "on_change_version": state.get("on_change_version"),
+            "change_version_tooltip": state.get("change_version_tooltip"),
             "create": source is None,
             "new_rows": new_rows,
         }
@@ -679,6 +701,8 @@ class InstancePage(Gtk.Box):
                     job["on_toggle"],
                     job["on_update"],
                     job["on_delete"],
+                    job["on_change_version"],
+                    job["change_version_tooltip"],
                 )
             else:
                 item_row = item
@@ -747,6 +771,8 @@ class InstancePage(Gtk.Box):
         on_toggle: Callable[[str], None],
         on_update: Callable[[str], None],
         on_delete: Callable[[str], None],
+        on_change_version: Callable[[str], None] | None,
+        change_version_tooltip: str | None,
     ) -> ContentRow:
         """Create one content row with its controls."""
         return ContentRow(
@@ -760,4 +786,6 @@ class InstancePage(Gtk.Box):
             lambda filename, active: self._on_row_selected(
                 section, filename, active
             ),
+            on_change_version,
+            change_version_tooltip,
         )

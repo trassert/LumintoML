@@ -12,6 +12,7 @@ import requests
 from . import config, i18n
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 
@@ -115,11 +116,33 @@ class ModrinthService:
             version_data["files"][0],
         )
 
-    def _download_file(self, file: dict, directory: Path) -> Path:
-        """Download an API file entry into a directory."""
+    def _download_file(
+        self,
+        file: dict,
+        directory: Path,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Path:
+        """Download an API file entry into a directory with optional progress."""
         target = directory / file["filename"]
         directory.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(self.fetch(file["url"]))
+        response = self._session().get(
+            file["url"], stream=True, timeout=config.cfg.modrinth.timeout
+        )
+        response.raise_for_status()
+        total = int(response.headers.get("Content-Length", 0))
+        done = 0
+        if progress:
+            progress(0, total)
+        with target.open("wb") as handle:
+            for chunk in response.iter_content(
+                chunk_size=config.cfg.modrinth.chunk_size
+            ):
+                if not chunk:
+                    continue
+                handle.write(chunk)
+                done += len(chunk)
+                if progress:
+                    progress(done, total)
         return target
 
     def version_by_hash(self, digest: str) -> dict | None:
@@ -141,6 +164,12 @@ class ModrinthService:
             config.cfg.modrinth.paths.version.format(version=version_id)
         )
 
+    def project(self, project_id: str) -> dict:
+        """Fetch a project by ID."""
+        return self._get(
+            config.cfg.modrinth.paths.project.format(project=project_id)
+        )
+
     def latest_version(
         self,
         project_id: str,
@@ -153,9 +182,16 @@ class ModrinthService:
             raise ModrinthError(project_id)
         return versions[0]
 
-    def download_version(self, version_data: dict, directory: Path) -> Path:
+    def download_version(
+        self,
+        version_data: dict,
+        directory: Path,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> Path:
         """Download the primary file of a specific version."""
-        return self._download_file(self._primary_file(version_data), directory)
+        return self._download_file(
+            self._primary_file(version_data), directory, progress
+        )
 
     def download(
         self,
@@ -163,10 +199,11 @@ class ModrinthService:
         loader: str | None,
         game_version: str | None,
         directory: Path,
+        progress: Callable[[int, int], None] | None = None,
     ) -> tuple[Path, dict]:
         """Download the latest compatible version and return path and data."""
         version_data = self.latest_version(project_id, loader, game_version)
-        path = self.download_version(version_data, directory)
+        path = self.download_version(version_data, directory, progress)
         return path, version_data
 
     def download_modpack_version(

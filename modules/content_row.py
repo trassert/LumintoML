@@ -32,11 +32,14 @@ class ContentRow:
         on_update: Callable[[str], None],
         on_delete: Callable[[str], None],
         on_select: Callable[[str, bool], None],
+        on_change_version: Callable[[str], None] | None = None,
+        change_version_tooltip: str | None = None,
     ):
         self.filename = item["filename"]
         self.title = item["title"]
         self._select_mode = False
         self._update_available = False
+        self._has_version_action = on_change_version is not None
         self.row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
         self.check = Gtk.CheckButton(valign=Gtk.Align.CENTER, visible=False)
         self._check_handler = self.check.connect(
@@ -62,6 +65,17 @@ class ContentRow:
             "state-set",
             lambda _switch, _state: (on_toggle(self.filename), False)[1],
         )
+        self.version_btn = Gtk.Button(
+            icon_name=config.cfg.icons.versions,
+            tooltip_text=change_version_tooltip or "",
+            valign=Gtk.Align.CENTER,
+            visible=self._has_version_action,
+        )
+        self.version_btn.add_css_class("flat")
+        if on_change_version is not None:
+            self.version_btn.connect(
+                "clicked", lambda *_: on_change_version(self.filename)
+            )
         self.update_btn = Gtk.Button(
             icon_name=config.cfg.icons.update_content,
             tooltip_text=update_tooltip,
@@ -81,6 +95,7 @@ class ContentRow:
             spacing=config.cfg.layout.row_spacing,
             halign=Gtk.Align.END,
         )
+        suffix.append(self.version_btn)
         suffix.append(self.update_btn)
         suffix.append(self.delete_btn)
         suffix.append(self.switch)
@@ -90,6 +105,7 @@ class ContentRow:
         """Show selection checkbox or regular row controls."""
         self._select_mode = active
         self.check.set_visible(active)
+        self.version_btn.set_visible(not active and self._has_version_action)
         for widget in (self.delete_btn, self.switch):
             widget.set_visible(not active)
         self._sync_update()

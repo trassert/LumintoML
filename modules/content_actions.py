@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from modules import config, i18n
+from modules.dependency_dialog import DependencyDialog
 from modules.update_dialog import UpdateDialog
 from modules.utils import confirm_destructive, run_async
+from modules.version_dialog import VersionDialog
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,6 +56,31 @@ class ContentActions:
     def check_updates(self, section: str) -> None:
         """Open the update dialog to check available updates."""
         self._open_update_dialog(section, apply_updates=False)
+
+    def check_dependencies(self) -> None:
+        """Open the dependency dialog for the selected profile."""
+        context = self._update_context(config.cfg.content.sections.mods)
+        if not context:
+            return
+        profile, loader, version = context
+        DependencyDialog(
+            self.parent,
+            self.service,
+            profile,
+            loader,
+            version,
+            self._dependencies_finished,
+        ).present()
+
+    def _dependencies_finished(
+        self, count: int, error: Exception | None
+    ) -> None:
+        """Refresh content and report the dependency install result."""
+        self.on_changed()
+        if error:
+            self.toast(i18n.t("dependencies_failed", error=error))
+            return
+        self.toast(i18n.t("dependencies_downloaded", count=count))
 
     def update_all(self, section: str) -> None:
         """Open the update dialog to check and apply all updates."""
@@ -125,6 +152,7 @@ class ContentActions:
         if not context:
             return
         profile, loader, version = context
+        self.toast(i18n.cfg.downloading_mod)
         run_async(
             lambda: self.service.content.update_mod(
                 profile, filename, loader, version
@@ -137,6 +165,63 @@ class ContentActions:
                 filename,
             ),
         )
+
+    def change_mod_version(self, filename: str) -> None:
+        """Open a dialog to choose and install a different mod version."""
+        context = self._update_context(config.cfg.content.sections.mods)
+        if not context:
+            return
+        profile, loader, version = context
+
+        title = ""
+        for mod in self.service.content.mods(profile):
+            if mod["filename"] == filename:
+                title = mod["title"]
+                break
+
+        def fetch() -> list[dict]:
+            return self.service.content.mod_versions(
+                profile, filename, loader, version
+            )
+
+        def apply(
+            version_data: dict,
+            progress: Callable,
+        ) -> str | None:
+            return self.service.content.change_mod_version(
+                profile, filename, version_data, progress
+            )
+
+        VersionDialog(
+            self.parent,
+            title,
+            fetch,
+            apply,
+            self._version_id(profile, filename),
+            lambda result, error: self._version_finished(
+                filename, result, error
+            ),
+        ).present()
+
+    def _version_id(self, profile: str, filename: str) -> str | None:
+        """Return the current Modrinth version ID of an installed mod."""
+        for mod in self.service.content.mods(profile):
+            if mod["filename"] == filename:
+                return mod.get("version_id")
+        return None
+
+    def _version_finished(
+        self, filename: str, result: str | None, error: Exception | None
+    ) -> None:
+        """Refresh content and report the version change result."""
+        self.on_changed()
+        if error:
+            self.toast(i18n.t("version_install_failed", error=error))
+            return
+        if result is None:
+            self.toast(i18n.t("up_to_date", filename=filename))
+            return
+        self.toast(i18n.t("version_changed", filename=result))
 
     def toggle_resourcepack(self, filename: str) -> None:
         """Toggle a resource pack of the current profile."""
