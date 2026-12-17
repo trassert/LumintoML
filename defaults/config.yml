@@ -5,10 +5,8 @@ app:
   version: ""
 
 files:
-  entry: main.py
   project: pyproject.toml
   style: defaults/style.css
-  launcher_icon: ico/x512.png
   profile_marker: .luminto
   state_file: launcher_state.yml
   tmp_suffix: .tmp
