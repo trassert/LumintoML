@@ -144,6 +144,25 @@ settings:
   active_key: active
   locale_key: locale
   java_ipv6_key: java_ipv6
+  exports_key: exports
+
+export:
+  default_version: "1.0.0"
+  overrides_dir: overrides
+  icon_file: icon.png
+  mrpack_format_version: 1
+  mrpack_game: minecraft
+  minecraft_dependency: minecraft
+  name_key: name
+  version_key: version
+  author_key: author
+  icon_key: icon
+  selection_key: selection
+  excluded:
+    - libraries
+    - assets
+    - logs
+    - crash-reports
 
 java:
   prefer_ipv4_stack_arg: "-Djava.net.preferIPv4Stack=false"
@@ -171,6 +190,7 @@ icons:
   sidebar_show: sidebar-show-symbolic
   sidebar_hide: sidebar-hide-symbolic
   folder: folder-symbolic
+  file: text-x-generic-symbolic
   folder_open: folder-open-symbolic
   download: folder-download-symbolic
   play: media-playback-start-symbolic

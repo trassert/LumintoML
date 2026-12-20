@@ -30,11 +30,13 @@ class ProfileSidebar(Gtk.Box):
         on_new: Callable,
         on_delete: Callable[[str], None],
         on_rename: Callable[[str], None],
+        on_export: Callable[[str], None],
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.service = service
         self.on_delete = on_delete
         self.on_rename = on_rename
+        self.on_export = on_export
 
         self.list = Gtk.ListBox(
             selection_mode=Gtk.SelectionMode.BROWSE,
@@ -106,6 +108,7 @@ class ProfileSidebar(Gtk.Box):
         )
         popover = Gtk.Popover(child=box)
         for label, cb in (
+            (i18n.cfg.export_profile, self.on_export),
             (i18n.cfg.rename, self.on_rename),
             (i18n.cfg.delete, self.on_delete),
         ):

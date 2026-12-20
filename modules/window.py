@@ -13,6 +13,7 @@ from modules import config, i18n  # noqa: E402
 from modules.account_button import AccountButton  # noqa: E402
 from modules.action_bar import ActionBar  # noqa: E402
 from modules.content_actions import ContentActions  # noqa: E402
+from modules.export_dialog import ExportDialog  # noqa: E402
 from modules.instance_actions import InstanceActions  # noqa: E402
 from modules.instance_page import InstancePage  # noqa: E402
 from modules.minecraft_service import MinecraftService  # noqa: E402
@@ -65,6 +66,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.new_profile,
             self.delete_profile,
             self.rename_profile,
+            self.export_profile,
         )
         self.content_actions = ContentActions(
             self,
@@ -463,6 +465,13 @@ class LauncherWindow(Adw.ApplicationWindow):
         """Reload after a profile was renamed."""
         self.reload_profiles(name)
         self.toast(i18n.t("profile_renamed", name=name))
+
+    def export_profile(self, name: str) -> None:
+        """Open the export dialog for a profile."""
+        author = self.accounts.users.current().get("name", "")
+        ExportDialog(
+            self, self.service, name, self.toast, author=author
+        ).present()
 
     def open_instance_folder(self) -> None:
         """Open the selected profile directory."""

@@ -723,6 +723,16 @@ class ContentManager:
         base = filename.removesuffix(config.cfg.files.disabled_ext)
         return self._index(profile).get(section, {}).get(base, {})
 
+    def source(
+        self, profile: str, section: str, filename: str
+    ) -> tuple[str | None, str | None]:
+        """Return the stored Modrinth project and version ids of a file."""
+        source = self._source(profile, section, filename)
+        return (
+            source.get(config.cfg.content.project_key),
+            source.get(config.cfg.content.version_key),
+        )
+
     def _resolve_source(
         self,
         profile: str,

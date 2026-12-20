@@ -14,6 +14,7 @@ import minecraft_launcher_lib as mcl
 
 from modules import config
 from modules.content import ContentManager
+from modules.export import ExportService
 from modules.modrinth import ModrinthService
 
 if TYPE_CHECKING:
@@ -141,6 +142,7 @@ class MinecraftService:
         self.modrinth = ModrinthService()
         self.profiles = ProfileService(root)
         self.content = ContentManager(self.profiles, self.modrinth)
+        self.exports = ExportService(self)
         self.settings = settings
         self._installed_cache: dict = {}
         self._versions_cache: dict[str, list[str]] = {}
@@ -279,31 +281,48 @@ class MinecraftService:
         )
 
     def _update_options_resourcepacks(self, profile: str) -> None:
-        """Update options.txt with the currently enabled resource packs."""
+        """Sync launcher resource pack toggles into the game selection."""
         options_file = (
             self.profiles.directory(profile) / config.cfg.files.options_file
         )
         if not options_file.exists():
             return
-        packs = [
-            f"{config.cfg.minecraft.options_pack_prefix}{pack['filename']}"
-            for pack in self.content.resourcepacks(profile)
-            if pack["enabled"]
-        ]
-        line = (
-            config.cfg.minecraft.options_resourcepacks
-            + f"[{','.join(map(json.dumps, packs))}]"
-        )
+        disabled_ext = config.cfg.files.disabled_ext
+        prefix = config.cfg.minecraft.options_pack_prefix
+        enabled: set[str] = set()
+        disabled: set[str] = set()
+        for pack in self.content.resourcepacks(profile):
+            filename = pack["filename"]
+            if filename.endswith(disabled_ext):
+                disabled.add(prefix + filename.removesuffix(disabled_ext))
+            else:
+                enabled.add(prefix + filename)
+        key = config.cfg.minecraft.options_resourcepacks
         lines = options_file.read_text(encoding="utf-8").splitlines()
-        new_lines = [
-            line
-            if existing.startswith(config.cfg.minecraft.options_resourcepacks)
-            else existing
-            for existing in lines
-        ]
-        if line not in new_lines:
-            new_lines.append(line)
-        options_file.write_text("\n".join(new_lines), encoding="utf-8")
+        selected: list[str] = []
+        index: int | None = None
+        for position, existing in enumerate(lines):
+            if existing.startswith(key):
+                index = position
+                try:
+                    selected = json.loads(existing[len(key) :])
+                except json.JSONDecodeError:
+                    selected = []
+                if not isinstance(selected, list):
+                    selected = []
+                break
+        merged = [pack for pack in selected if pack not in disabled]
+        merged.extend(pack for pack in sorted(enabled) if pack not in merged)
+        line = key + json.dumps(merged)
+        if index is not None and line == lines[index]:
+            return
+        if index is None and not merged:
+            return
+        if index is not None:
+            lines[index] = line
+        else:
+            lines.append(line)
+        options_file.write_text("\n".join(lines), encoding="utf-8")
 
     def _jvm_arguments(self) -> list[str]:
         """Return extra JVM arguments from launcher settings."""
