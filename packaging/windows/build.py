@@ -24,7 +24,7 @@ GI_MODULES = [
 
 
 class WindowsPackageBuilder:
-    """Generates a PyInstaller spec and builds an onedir Windows bundle."""
+    """Generates a PyInstaller spec and builds a Windows executable."""
 
     def __init__(self, root_dir: Path) -> None:
         self.root_dir = root_dir.resolve()
@@ -113,21 +113,15 @@ class WindowsPackageBuilder:
             "exe = EXE(\n"
             "    pyz,\n"
             "    a.scripts,\n"
+            "    a.binaries,\n"
+            "    a.datas,\n"
             "    [],\n"
-            "    exclude_binaries=True,\n"
             f"    name={self.name!r},\n"
             "    debug=False,\n"
             "    bootloader_ignore_signals=False,\n"
             "    strip=False,\n"
             "    upx=False,\n"
-            "    console=False,\n" + icon_line + ")\n"
-            "coll = COLLECT(\n"
-            "    exe,\n"
-            "    a.binaries,\n"
-            "    a.datas,\n"
-            "    strip=False,\n"
-            "    upx=False,\n"
-            f"    name={self.name!r},\n"
+            "    console=False,\n" + icon_line + "    runtime_tmpdir=None,\n"
             ")\n"
         )
 
@@ -147,29 +141,26 @@ class WindowsPackageBuilder:
         ]
         subprocess.run(command, check=True, cwd=self.build_dir)
 
-    def _archive(self) -> Path:
-        """Zip the onedir bundle for distribution."""
-        base = (
-            self.dist_dir / f"{self.metadata['app_name'].lower()}-"
-            f"{self.metadata['version']}-windows-x64"
+    def _collect(self) -> Path:
+        """Move the built single-file executable into dist."""
+        exe = self.output_dir / f"{self.name}.exe"
+        target = self.dist_dir / (
+            f"{self.metadata['app_name'].lower()}-"
+            f"{self.metadata['version']}-windows-x64.exe"
         )
-        shutil.make_archive(
-            str(base),
-            "zip",
-            root_dir=self.output_dir,
-            base_dir=self.name,
-        )
-        return Path(f"{base}.zip")
+        exe.replace(target)
+        return target
 
     def build(self) -> Path:
-        """Assemble the config, run PyInstaller and zip the result."""
+        """Assemble the config, run PyInstaller and keep the exe."""
         self._prepare_config()
         spec = self.build_dir / "LumintoML.spec"
         spec.write_text(self._spec_content(), encoding="utf-8")
         self._build(spec)
-        archive = self._archive()
+        output = self._collect()
         shutil.rmtree(self.build_dir)
-        return archive
+        shutil.rmtree(self.output_dir)
+        return output
 
 
 def main() -> int:
