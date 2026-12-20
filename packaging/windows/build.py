@@ -45,6 +45,29 @@ class WindowsPackageBuilder:
             encoding="utf-8",
         )
 
+    def _runtime_datas(self) -> list[tuple[str, str]]:
+        """Return GTK4 typelib and icon theme data from the MSYS2 prefix."""
+        if sys.platform != "win32":
+            return []
+        prefix = Path(sys.prefix)
+        datas = []
+        girepo = prefix / "lib" / "girepository-1.0"
+        for name in (
+            "Gtk-4.0",
+            "Gdk-4.0",
+            "Gsk-4.0",
+            "GdkWin32-4.0",
+            "Graphene-1.0",
+        ):
+            path = girepo / f"{name}.typelib"
+            if path.exists():
+                datas.append((str(path), "gi_typelibs"))
+        for theme in ("Adwaita", "hicolor"):
+            path = prefix / "share" / "icons" / theme
+            if path.exists():
+                datas.append((str(path), f"share/icons/{theme}"))
+        return datas
+
     def _datas(self) -> list[tuple[str, str]]:
         """Return (source, target) data pairs bundled into the app root."""
         datas = [
@@ -52,6 +75,7 @@ class WindowsPackageBuilder:
             for name in ("defaults", "i18n", "ico")
         ]
         datas.append((str(self.build_dir / "config.yml"), "."))
+        datas.extend(self._runtime_datas())
         return datas
 
     def _icon(self) -> str | None:
