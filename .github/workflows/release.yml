@@ -15,6 +15,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,3 +99,46 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Release ${{ steps.version.outputs.version }}" \
             --notes-file release-notes.md
+
+  windows:
+    runs-on: windows-latest
+    needs: release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-python
+            mingw-w64-x86_64-python-pip
+            mingw-w64-x86_64-pyinstaller
+            mingw-w64-x86_64-python-gobject
+            mingw-w64-x86_64-python-yaml
+            mingw-w64-x86_64-python-requests
+            mingw-w64-x86_64-gtk4
+            mingw-w64-x86_64-libadwaita
+            mingw-w64-x86_64-gdk-pixbuf2
+            mingw-w64-x86_64-adwaita-icon-theme
+
+      - name: Install Python dependencies
+        shell: msys2 {0}
+        run: python -m pip install --no-deps sycm minecraft-launcher-lib
+
+      - name: Build Windows bundle
+        shell: msys2 {0}
+        run: python packaging/windows/build.py
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumintoML-windows-x64
+          path: dist/*windows-x64.zip
+
+      - name: Publish Windows asset
+        if: needs.release.outputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ needs.release.outputs.tag }}" dist/*windows-x64.zip --clobber
