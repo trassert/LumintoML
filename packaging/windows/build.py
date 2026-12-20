@@ -121,7 +121,7 @@ class WindowsPackageBuilder:
             str(self.build_dir / "work"),
             str(spec),
         ]
-        subprocess.run(command, check=True)
+        subprocess.run(command, check=True, cwd=self.build_dir)
 
     def _archive(self) -> Path:
         """Zip the onedir bundle for distribution."""
