@@ -46,22 +46,15 @@ class WindowsPackageBuilder:
         )
 
     def _runtime_datas(self) -> list[tuple[str, str]]:
-        """Return GTK4 typelib and icon theme data from the MSYS2 prefix."""
+        """Return GTK typelib and icon theme data from the MSYS2 prefix."""
         if sys.platform != "win32":
             return []
         prefix = Path(sys.prefix)
-        datas = []
         girepo = prefix / "lib" / "girepository-1.0"
-        for name in (
-            "Gtk-4.0",
-            "Gdk-4.0",
-            "Gsk-4.0",
-            "GdkWin32-4.0",
-            "Graphene-1.0",
-        ):
-            path = girepo / f"{name}.typelib"
-            if path.exists():
-                datas.append((str(path), "gi_typelibs"))
+        datas = [
+            (str(path), "gi_typelibs")
+            for path in sorted(girepo.glob("*.typelib"))
+        ]
         for theme in ("Adwaita", "hicolor"):
             path = prefix / "share" / "icons" / theme
             if path.exists():
