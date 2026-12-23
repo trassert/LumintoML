@@ -153,6 +153,11 @@ export:
   mrpack_format_version: 1
   mrpack_game: minecraft
   minecraft_dependency: minecraft
+  mrpack_env_key: env
+  mrpack_client_key: client
+  mrpack_server_key: server
+  mrpack_required: required
+  mrpack_unsupported: unsupported
   name_key: name
   version_key: version
   author_key: author

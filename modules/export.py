@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 from modules import config
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from modules.minecraft_service import MinecraftService
 
 
@@ -91,12 +93,17 @@ class ExportService:
         return exports if isinstance(exports, dict) else {}
 
     def export_zip(
-        self, profile: str, selection: list[str], destination: Path
+        self,
+        profile: str,
+        selection: list[str],
+        destination: Path,
+        progress: Callable[[int, int], None] | None = None,
     ) -> Path:
         """Write the selected profile files into a plain .zip archive."""
-        with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name in selection:
-                self._add_path(archive, self._path(profile, name), name)
+        entries: list[tuple[Path, str]] = []
+        for name in selection:
+            entries.extend(self._collect(self._path(profile, name), name))
+        self._write_entries(entries, destination, progress)
         return destination
 
     def export_mrpack(
@@ -105,9 +112,10 @@ class ExportService:
         selection: list[str],
         destination: Path,
         meta: dict,
+        progress: Callable[[int, int], None] | None = None,
     ) -> Path:
         """Write a Modrinth modpack with an index and overrides."""
-        files, overrides = self._split_selection(profile, selection)
+        files, overrides = self._split_selection(profile, selection, progress)
         index = {
             "formatVersion": config.cfg.export.mrpack_format_version,
             "game": config.cfg.export.mrpack_game,
@@ -117,57 +125,135 @@ class ExportService:
             "files": files,
             "dependencies": self._dependencies(profile),
         }
+        entries: list[tuple[Path, str]] = []
+        for name in overrides:
+            entries.extend(
+                self._collect(
+                    self._path(profile, name),
+                    f"{config.cfg.export.overrides_dir}/{name}",
+                )
+            )
+        icon = self._icon_path(meta.get(config.cfg.export.icon_key))
+        total = len(entries) + 1 + (1 if icon else 0)
+        if progress:
+            progress(0, total)
+        written = 0
         with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(
                 config.cfg.files.mrpack_index, json.dumps(index, indent=2)
             )
-            for name in overrides:
-                self._add_path(
-                    archive,
-                    self._path(profile, name),
-                    f"{config.cfg.export.overrides_dir}/{name}",
-                )
-            self._add_icon(archive, meta.get(config.cfg.export.icon_key))
+            written += 1
+            if progress:
+                progress(written, total)
+            for path, arcname in entries:
+                archive.write(path, arcname)
+                written += 1
+                if progress:
+                    progress(written, total)
+            if icon:
+                archive.write(icon, config.cfg.export.icon_file)
+                written += 1
+                if progress:
+                    progress(written, total)
         return destination
 
     def _path(self, profile: str, name: str) -> Path:
         """Return the top-level path of a profile entry."""
         return self.profiles.directory(profile) / name
 
-    def _add_path(
-        self, archive: zipfile.ZipFile, path: Path, arcname: str
-    ) -> None:
-        """Add a file or a directory tree to the archive."""
+    def _collect(self, path: Path, arcname: str) -> list[tuple[Path, str]]:
+        """Return archive entries for a file or a directory tree."""
         if path.is_dir():
+            entries: list[tuple[Path, str]] = []
             for child in sorted(path.iterdir()):
-                self._add_path(archive, child, f"{arcname}/{child.name}")
-        elif path.is_file():
-            archive.write(path, arcname)
+                entries.extend(self._collect(child, f"{arcname}/{child.name}"))
+            return entries
+        if path.is_file():
+            return [(path, arcname)]
+        return []
+
+    def _write_entries(
+        self,
+        entries: list[tuple[Path, str]],
+        destination: Path,
+        progress: Callable[[int, int], None] | None,
+    ) -> None:
+        """Write collected files into a zip archive with progress."""
+        total = len(entries)
+        if progress:
+            progress(0, total)
+        with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
+            for index, (path, arcname) in enumerate(entries, 1):
+                archive.write(path, arcname)
+                if progress:
+                    progress(index, total)
+
+    def _sections(self) -> dict[str, tuple[str, str]]:
+        """Map downloadable profile folders to content sections and extensions."""
+        files = config.cfg.files
+        return {
+            files.mods_dir: (
+                config.cfg.content.sections.mods,
+                files.mod_ext,
+            ),
+            files.resourcepacks_dir: (
+                config.cfg.content.sections.resourcepacks,
+                files.resourcepack_ext,
+            ),
+        }
 
     def _split_selection(
-        self, profile: str, selection: list[str]
+        self,
+        profile: str,
+        selection: list[str],
+        progress: Callable[[int, int], None] | None = None,
     ) -> tuple[list[dict], list[str]]:
-        """Split selection into downloadable mod entries and overrides."""
-        mods_dir = config.cfg.files.mods_dir
-        section = config.cfg.content.sections.mods
-        files: list[dict] = []
+        """Split selection into downloadable entries and overrides."""
+        sections = self._sections()
+        candidates = [
+            (name, item)
+            for name in selection
+            if name in sections
+            for item in sorted(self._path(profile, name).iterdir())
+            if item.name != config.cfg.files.rp_index
+        ]
+        total = len(candidates)
+        if progress:
+            progress(0, total)
+        entries: list[dict] = []
         overrides: list[str] = []
+        processed = 0
         for name in selection:
-            if name != mods_dir:
+            config_entry = sections.get(name)
+            if not config_entry:
                 overrides.append(name)
                 continue
-            directory = self._path(profile, name)
-            for item in sorted(directory.iterdir()):
-                entry = self._mod_entry(profile, section, item)
+            section, extension = config_entry
+            for candidate_name, item in candidates:
+                if candidate_name != name:
+                    continue
+                entry = self._content_entry(
+                    profile, section, name, extension, item
+                )
+                processed += 1
+                if progress:
+                    progress(processed, total)
                 if entry:
-                    files.append(entry)
+                    entries.append(entry)
                 else:
-                    overrides.append(f"{mods_dir}/{item.name}")
-        return files, overrides
+                    overrides.append(f"{name}/{item.name}")
+        return entries, overrides
 
-    def _mod_entry(self, profile: str, section: str, item: Path) -> dict | None:
-        """Return a downloadable mrpack file entry for a tracked Modrinth mod."""
-        if not item.name.endswith(config.cfg.files.mod_ext):
+    def _content_entry(
+        self,
+        profile: str,
+        section: str,
+        directory: str,
+        extension: str,
+        item: Path,
+    ) -> dict | None:
+        """Return a downloadable mrpack file entry for tracked content."""
+        if not item.name.endswith(extension):
             return None
         project_id, version_id = self.content.source(
             profile, section, item.name
@@ -183,13 +269,22 @@ class ExportService:
             ),
             None,
         )
-        if not file_data or not file_data.get("downloads"):
+        if not file_data or not file_data.get("url"):
             return None
+        export = config.cfg.export
+        server = (
+            export.mrpack_required
+            if section == config.cfg.content.sections.mods
+            else export.mrpack_unsupported
+        )
         return {
-            "path": f"{config.cfg.files.mods_dir}/{item.name}",
+            "path": f"{directory}/{item.name}",
             "hashes": file_data.get("hashes", {}),
-            "env": {"client": "required", "server": "required"},
-            "downloads": file_data["downloads"],
+            "env": {
+                export.mrpack_client_key: export.mrpack_required,
+                export.mrpack_server_key: server,
+            },
+            "downloads": [file_data["url"]],
             "fileSize": file_data.get("size", item.stat().st_size),
         }
 
@@ -217,12 +312,9 @@ class ExportService:
         dependencies[dependency_id] = loader_version
         return dependencies
 
-    def _add_icon(
-        self, archive: zipfile.ZipFile, icon: Path | str | None
-    ) -> None:
-        """Add the chosen icon file to the archive root."""
+    def _icon_path(self, icon: Path | str | None) -> Path | None:
+        """Return the chosen icon path when the file exists."""
         if not icon:
-            return
+            return None
         icon_path = Path(icon)
-        if icon_path.is_file():
-            archive.write(icon_path, config.cfg.export.icon_file)
+        return icon_path if icon_path.is_file() else None

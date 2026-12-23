@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Pango", "1.0")
 
-from gi.repository import Adw, Gio, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.utils import run_async  # noqa: E402
@@ -106,6 +106,7 @@ class ExportDialog(Adw.Window):
 
         self.status_label = Gtk.Label(xalign=0, wrap=True, visible=False)
         self.status_label.add_css_class("dim-label")
+        self.progress_bar = Gtk.ProgressBar(visible=False)
 
         self.zip_button = Gtk.Button(label=i18n.cfg.export_zip)
         self.zip_button.connect("clicked", lambda *_: self._start("zip"))
@@ -140,6 +141,7 @@ class ExportDialog(Adw.Window):
             margin_end=config.cfg.layout.group_spacing,
         )
         bottom.append(self.status_label)
+        bottom.append(self.progress_bar)
         bottom.append(buttons)
         toolbar.add_bottom_bar(bottom)
         toolbar.set_bottom_bar_style(Adw.ToolbarStyle.FLAT)
@@ -225,18 +227,27 @@ class ExportDialog(Adw.Window):
         """Run the archive export asynchronously with a status label."""
         self._set_busy(True)
         self._show_status(i18n.cfg.exporting)
+        self.progress_bar.set_fraction(0.0)
+        self.progress_bar.set_visible(True)
         selection = meta[config.cfg.export.selection_key]
+
+        def progress(current: int, total: int) -> None:
+            GLib.idle_add(self._set_progress, current, total)
 
         def work() -> Path:
             if kind == "zip":
                 return self.exports.export_zip(
-                    self.profile, selection, destination
+                    self.profile, selection, destination, progress
                 )
             return self.exports.export_mrpack(
-                self.profile, selection, destination, meta
+                self.profile, selection, destination, meta, progress
             )
 
         run_async(work, self._finished)
+
+    def _set_progress(self, current: int, total: int) -> None:
+        """Update the export progress bar from a worker thread callback."""
+        self.progress_bar.set_fraction(current / total if total else 0.0)
 
     def _set_busy(self, busy: bool) -> None:
         """Disable inputs while an export is in progress."""
@@ -251,6 +262,7 @@ class ExportDialog(Adw.Window):
     def _finished(self, path: Path | None, error: Exception | None) -> None:
         """Report the export result and close on success."""
         self._set_busy(False)
+        self.progress_bar.set_visible(False)
         if error:
             self._show_status(i18n.t("export_failed", error=error))
             return

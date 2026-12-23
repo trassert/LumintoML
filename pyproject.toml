@@ -1,6 +1,6 @@
 [project]
 name = "lumintoml"
-version = "0.5.1"
+version = "0.6.0"
 description = "GTK4 Minecraft launcher"
 readme = "README.md"
 authors = [
