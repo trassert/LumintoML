@@ -14,6 +14,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
+from modules.utils import rounded_pixbuf  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -109,9 +110,10 @@ class ProfileSidebar(Gtk.Box):
         pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(
             str(icon_path), size, size, False
         )
-        img = Gtk.Image.new_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
-        img.add_css_class("rounded-icon")
-        return img
+        pix = rounded_pixbuf(
+            pix, responsive.max_scaled(config.cfg.layout.icon_radius)
+        )
+        return Gtk.Image.new_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
 
     def _actions_menu(self, name: str) -> Gtk.Widget:
         box = Gtk.Box(

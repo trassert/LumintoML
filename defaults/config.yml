@@ -61,6 +61,7 @@ layout:
   spinner_size: 16
   nick_max_width: 12
   icon_size: 32
+  icon_radius: 6
   icon_spacing: 6
   settings_width: 400
   settings_height: 300

@@ -15,12 +15,49 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def rounded_pixbuf(pixbuf: GdkPixbuf.Pixbuf, radius: int) -> GdkPixbuf.Pixbuf:
+    """Return a pixbuf with rounded transparent corners."""
+    if not pixbuf.get_has_alpha():
+        pixbuf = pixbuf.add_alpha(True, 0, 0, 0)
+    width, height = pixbuf.get_width(), pixbuf.get_height()
+    radius = min(radius, width // 2, height // 2)
+    if radius <= 0 or pixbuf.get_bits_per_sample() != 8:
+        return pixbuf
+    rowstride = pixbuf.get_rowstride()
+    data = bytearray(pixbuf.get_pixels())
+    for flip_y in (False, True):
+        for flip_x in (False, True):
+            for y in range(radius):
+                py = height - 1 - y if flip_y else y
+                for x in range(radius):
+                    px = width - 1 - x if flip_x else x
+                    dx, dy = radius - (x + 0.5), radius - (y + 0.5)
+                    dist = (dx * dx + dy * dy) ** 0.5
+                    if dist <= radius - 0.5:
+                        continue
+                    coverage = min(1.0, max(0.0, radius + 0.5 - dist))
+                    index = py * rowstride + px * 4 + 3
+                    data[index] = round(data[index] * coverage)
+    return GdkPixbuf.Pixbuf.new_from_bytes(
+        GLib.Bytes.new(bytes(data)),
+        pixbuf.get_colorspace(),
+        True,
+        pixbuf.get_bits_per_sample(),
+        width,
+        height,
+        rowstride,
+    )
+
+
 def pixbuf_from_bytes(data: bytes) -> GdkPixbuf.Pixbuf:
-    """Decode image bytes directly into an icon-sized pixbuf."""
+    """Decode image bytes directly into a rounded icon-sized pixbuf."""
     size = responsive.max_scaled(config.cfg.layout.icon_size)
     stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
-    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(
+    pixbuf = GdkPixbuf.Pixbuf.new_from_stream_at_scale(
         stream, size, size, False, None
+    )
+    return rounded_pixbuf(
+        pixbuf, responsive.max_scaled(config.cfg.layout.icon_radius)
     )
 
 

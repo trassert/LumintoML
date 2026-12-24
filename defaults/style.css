@@ -2,12 +2,9 @@ window {
     font-family: "Ubuntu Sans", "Inter", "Ubuntu", "Noto Sans", sans-serif;
 }
 
-window image {
+window button image,
+window menubutton image {
     -gtk-icon-size: 1.12em;
-}
-
-.rounded-icon {
-    border-radius: 0.35em;
 }
 
 window button.circular {
