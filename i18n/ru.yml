@@ -136,6 +136,8 @@ no_compatible_version: "Нет совместимой версии для {proje
 settings: "Настройки"
 general: "Основные"
 select_language: "Выберите язык приложения"
+ui_scale: "Масштаб интерфейса"
+ui_scale_desc: "Размер шрифта и элементов"
 java: "Java"
 use_ipv6: "Использовать IPv6"
 use_ipv6_tooltip: "Пробовать IPv6 при игре на серверах"

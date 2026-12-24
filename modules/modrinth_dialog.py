@@ -38,7 +38,6 @@ class _ModrinthSearchBase(Adw.Window):
             default_width=config.cfg.layout.search_width,
             default_height=config.cfg.layout.search_height,
         )
-        responsive.style(self)
         responsive.bind(
             self,
             default_width=config.cfg.layout.search_width,

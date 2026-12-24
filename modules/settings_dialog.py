@@ -38,7 +38,6 @@ class SettingsDialog(Adw.PreferencesWindow):
             default_width=config.cfg.layout.settings_width,
             default_height=config.cfg.layout.settings_height,
         )
-        responsive.style(self)
         responsive.bind(
             self,
             default_width=config.cfg.layout.settings_width,
@@ -63,6 +62,31 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         self.row.add_suffix(self.selector)
         self.group.add(self.row)
+
+        self.scale_row = Adw.ActionRow(
+            title=i18n.cfg.ui_scale,
+            subtitle=i18n.cfg.ui_scale_desc,
+        )
+        self.scale = Gtk.Scale.new_with_range(
+            Gtk.Orientation.HORIZONTAL,
+            responsive.min_scale,
+            responsive.max_scale,
+            config.cfg.responsive.step,
+        )
+        self.scale.set_size_request(config.cfg.responsive.slider_width, -1)
+        self.scale.set_draw_value(False)
+        self.scale.set_valign(Gtk.Align.CENTER)
+        self.scale.set_value(responsive.scale)
+        self.scale_value = Gtk.Label(label=self._scale_label())
+        scale_box = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            valign=Gtk.Align.CENTER,
+        )
+        scale_box.append(self.scale)
+        scale_box.append(self.scale_value)
+        self.scale_row.add_suffix(scale_box)
+        self.scale.connect("value-changed", self._on_scale_changed)
+        self.group.add(self.scale_row)
 
         self.java_group = Adw.PreferencesGroup(title=i18n.cfg.java)
         self.ipv6_row = Adw.ActionRow(title=i18n.cfg.use_ipv6)
@@ -158,6 +182,18 @@ class SettingsDialog(Adw.PreferencesWindow):
             manager.set_locale(code)
         self.on_changed()
 
+    def _scale_label(self) -> str:
+        """Format the scale slider value as a percentage."""
+        return f"{round(responsive.scale * 100)}%"
+
+    def _on_scale_changed(self, slider: Gtk.Scale) -> None:
+        """Apply and persist the selected UI scale."""
+        value = round(slider.get_value(), 2)
+        responsive.set_scale(value)
+        self.scale_value.set_label(self._scale_label())
+        if self.settings:
+            self.settings.set(config.cfg.settings.ui_scale_key, value)
+
     def _on_ipv6_toggled(self, switch: Gtk.Switch, _param) -> None:
         """Persist the IPv6 preference."""
         if self.settings:
@@ -171,6 +207,8 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.group.set_title(i18n.cfg.general)
         self.row.set_title(i18n.cfg.language)
         self.row.set_subtitle(i18n.cfg.select_language)
+        self.scale_row.set_title(i18n.cfg.ui_scale)
+        self.scale_row.set_subtitle(i18n.cfg.ui_scale_desc)
         self.java_group.set_title(i18n.cfg.java)
         self.ipv6_row.set_title(i18n.cfg.use_ipv6)
         self.ipv6_row.set_tooltip_text(i18n.cfg.use_ipv6_tooltip)

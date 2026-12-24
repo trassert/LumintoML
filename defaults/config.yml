@@ -38,21 +38,11 @@ window:
   margin_bottom: 12
 
 responsive:
-  css_class_prefix: "scale-"
-  default_tier: normal
-  tiers:
-    small:
-      scale: 0.92
-      condition: "max-width: 699sp"
-    normal:
-      scale: 1.0
-      condition: "min-width: 700sp and max-width: 999sp"
-    large:
-      scale: 1.18
-      condition: "min-width: 1000sp and max-width: 1399sp"
-    xlarge:
-      scale: 1.38
-      condition: "min-width: 1400sp"
+  default_scale: 1.0
+  min_scale: 0.75
+  max_scale: 1.5
+  step: 0.05
+  slider_width: 180
 
 layout:
   content_max_width: 560
@@ -171,6 +161,7 @@ settings:
   locale_key: locale
   java_ipv6_key: java_ipv6
   exports_key: exports
+  ui_scale_key: ui_scale
 
 export:
   default_version: "1.0.0"

@@ -31,15 +31,15 @@ from modules.utils import open_folder, run_async  # noqa: E402
 
 
 def load_css() -> None:
-    """Load the application stylesheet with responsive tier rules."""
-    css = (config.ROOT / config.cfg.files.style).read_text(encoding="utf-8")
+    """Load the application stylesheet and UI scale provider."""
     provider = Gtk.CssProvider()
-    provider.load_from_data(f"{css}\n{responsive.stylesheet()}".encode())
+    provider.load_from_path(str(config.ROOT / config.cfg.files.style))
     Gtk.StyleContext.add_provider_for_display(
         Gdk.Display.get_default(),
         provider,
         Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
     )
+    responsive.install()
 
 
 class LauncherWindow(Adw.ApplicationWindow):
@@ -204,7 +204,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
-        responsive.attach(self)
 
         breakpoint = Adw.Breakpoint.new(
             Adw.BreakpointCondition.parse(config.cfg.window.collapse_breakpoint)
@@ -568,10 +567,11 @@ class LauncherApp(Adw.Application):
 
     def on_activate(self, app: Adw.Application) -> None:
         """Create the main window."""
-        load_css()
         root = MinecraftService.default_root()
         settings = Settings(root / config.cfg.files.state_file)
         i18n.init(settings)
+        responsive.load(settings)
+        load_css()
         LauncherWindow(
             MinecraftService(root, settings),
             UserManager(settings),

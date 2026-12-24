@@ -41,7 +41,6 @@ class ExportDialog(Adw.Window):
             default_width=config.cfg.layout.update_width,
             default_height=config.cfg.layout.update_height,
         )
-        responsive.style(self)
         responsive.bind(
             self,
             default_width=config.cfg.layout.update_width,

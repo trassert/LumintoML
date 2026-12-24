@@ -136,6 +136,8 @@ no_compatible_version: "No compatible version for {project_id}"
 settings: Settings
 general: General
 select_language: Select application language
+ui_scale: Interface scale
+ui_scale_desc: Font and element size
 java: Java
 use_ipv6: Use IPv6
 use_ipv6_tooltip: Try IPv6 when playing on servers
