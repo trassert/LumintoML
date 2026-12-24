@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh 
 
 - Or get `.deb` from [Releases](https://github.com/trassert/LumintoML/releases)
 
-### <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/windows-11.png" width="24"/> Windows
+###  <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/windows-11.svg" width="24"/> Windows
 
 - Get `.exe` from [Releases](https://github.com/trassert/LumintoML/releases)
 
