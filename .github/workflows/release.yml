@@ -103,6 +103,7 @@ jobs:
   windows:
     runs-on: windows-latest
     needs: linux
+    if: needs.linux.outputs.tag != '' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
 
