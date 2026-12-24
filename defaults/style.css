@@ -12,6 +12,12 @@ window button.circular {
     min-height: 2.32em;
 }
 
+.icon-dropshadow,
+dialog.about image,
+window.about image {
+    -gtk-icon-shadow: none;
+}
+
 .island {
     background: @card_bg_color;
     color: @card_fg_color;
@@ -20,16 +26,37 @@ window button.circular {
     box-shadow: 0 0.27em 1.1em alpha(black, 0.22), 0 0 0 1px alpha(@card_fg_color, 0.08);
 }
 
-.search-scroll,
-.content-scroll {
+.island-progress {
+    min-height: 0.22em;
+}
+
+.warning {
+    color: @warning_color;
+}
+
+.search-scroll {
+    background: @card_bg_color;
     color: @card_fg_color;
-    border-bottom-left-radius: 0.8em;
-    border-bottom-right-radius: 0.8em;
+    border-radius: 0.75em;
+    box-shadow: 0 0 0 1px alpha(@card_fg_color, 0.08);
+}
+
+.search-scroll list.boxed-list {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 .content-scroll {
-    border-bottom-left-radius: 1.5em;
-    border-bottom-right-radius: 1.5em;
+    color: @card_fg_color;
+    border-bottom-left-radius: 0.75em;
+    border-bottom-right-radius: 0.75em;
+}
+
+row.expander list.nested > row:last-child {
+    border-bottom-left-radius: 0.75em;
+    border-bottom-right-radius: 0.75em;
+    border-bottom-width: 0;
 }
 
 navigation-sidebar {

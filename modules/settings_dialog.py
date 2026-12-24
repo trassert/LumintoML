@@ -9,11 +9,11 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
-from modules.app_info import AppInfo  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
+from modules.utils import set_accessible_label  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -80,6 +80,13 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.scale.set_draw_value(False)
         self.scale.set_valign(Gtk.Align.CENTER)
         self.scale.set_value(responsive.scale)
+        set_accessible_label(self.scale, i18n.cfg.ui_scale)
+        wheel = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.BOTH_AXES
+        )
+        wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        wheel.connect("scroll", lambda *_args: True)
+        self.scale.add_controller(wheel)
         self.scale_value = Gtk.Label(
             label=self._scale_label(responsive.scale),
             width_chars=config.cfg.layout.scale_label_width,
@@ -97,7 +104,6 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         self.java_group = Adw.PreferencesGroup(title=i18n.cfg.java)
         self.ipv6_row = Adw.ActionRow(title=i18n.cfg.use_ipv6)
-        self.ipv6_row.set_tooltip_text(i18n.cfg.use_ipv6_tooltip)
         self.ipv6_row.set_subtitle(i18n.cfg.use_ipv6_tooltip)
         self.ipv6_switch = Gtk.Switch(
             valign=Gtk.Align.CENTER,
@@ -107,27 +113,14 @@ class SettingsDialog(Adw.PreferencesWindow):
             ),
         )
         self.ipv6_switch.connect("notify::active", self._on_ipv6_toggled)
+        set_accessible_label(self.ipv6_switch, i18n.cfg.use_ipv6)
         self.ipv6_row.add_suffix(self.ipv6_switch)
         self.ipv6_row.set_activatable_widget(self.ipv6_switch)
         self.java_group.add(self.ipv6_row)
 
-        self.info = AppInfo()
-        self.about = Adw.PreferencesGroup(title=i18n.cfg.about)
-        self.version_row = Adw.ActionRow(
-            title=i18n.cfg.version,
-            subtitle=self.info.version or i18n.cfg.unknown,
-        )
-        self.source_row = Adw.ActionRow(
-            title=i18n.cfg.installation_source,
-            subtitle=self.info.source_label(),
-        )
-        self.about.add(self.version_row)
-        self.about.add(self.source_row)
-
         page = Adw.PreferencesPage()
         page.add(self.group)
         page.add(self.java_group)
-        page.add(self.about)
         self.add(page)
 
     def _flag_path(self, locale: list) -> Path | None:
@@ -148,7 +141,9 @@ class SettingsDialog(Adw.PreferencesWindow):
             spacing=config.cfg.layout.row_spacing,
             valign=Gtk.Align.CENTER,
         )
-        box.append(Gtk.Image())
+        image = Gtk.Image(valign=Gtk.Align.CENTER)
+        responsive.bind(image, pixel_size=config.cfg.layout.flag_width)
+        box.append(image)
         box.append(Gtk.Label())
         item.set_child(box)
 
@@ -167,7 +162,13 @@ class SettingsDialog(Adw.PreferencesWindow):
         label.set_label(locale[1])
         flag = self._flag_path(locale)
         if flag is not None and flag.exists():
-            image.set_from_file(str(flag))
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                str(flag),
+                responsive.max_scaled(config.cfg.layout.flag_width),
+                responsive.max_scaled(config.cfg.layout.flag_height),
+                False,
+            )
+            image.set_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
             image.set_visible(True)
         else:
             image.set_visible(False)
@@ -243,12 +244,8 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.row.set_subtitle(i18n.cfg.select_language)
         self.scale_row.set_title(i18n.cfg.ui_scale)
         self.scale_row.set_subtitle(i18n.cfg.ui_scale_desc)
+        set_accessible_label(self.scale, i18n.cfg.ui_scale)
         self.java_group.set_title(i18n.cfg.java)
         self.ipv6_row.set_title(i18n.cfg.use_ipv6)
-        self.ipv6_row.set_tooltip_text(i18n.cfg.use_ipv6_tooltip)
         self.ipv6_row.set_subtitle(i18n.cfg.use_ipv6_tooltip)
-        self.about.set_title(i18n.cfg.about)
-        self.version_row.set_title(i18n.cfg.version)
-        self.version_row.set_subtitle(self.info.version or i18n.cfg.unknown)
-        self.source_row.set_title(i18n.cfg.installation_source)
-        self.source_row.set_subtitle(self.info.source_label())
+        set_accessible_label(self.ipv6_switch, i18n.cfg.use_ipv6)

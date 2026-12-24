@@ -12,16 +12,20 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from modules import config  # noqa: E402
+from modules import config, i18n  # noqa: E402
+from modules.menu import Menu  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
-from modules.utils import pixbuf_from_bytes  # noqa: E402
+from modules.utils import (  # noqa: E402
+    pixbuf_from_bytes,
+    set_accessible_label,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 
 class ContentRow:
-    """Action row with update, delete, toggle and selection controls."""
+    """Action row with update, switch, selection and overflow menu controls."""
 
     def __init__(
         self,
@@ -40,13 +44,13 @@ class ContentRow:
         self.title = item["title"]
         self._select_mode = False
         self._update_available = False
-        self._has_version_action = on_change_version is not None
         self.row = Adw.ActionRow(title=GLib.markup_escape_text(item["title"]))
         self.check = Gtk.CheckButton(valign=Gtk.Align.CENTER, visible=False)
         self._check_handler = self.check.connect(
             "toggled",
             lambda button: on_select(self.filename, button.get_active()),
         )
+        set_accessible_label(self.check, self.title)
         image = Gtk.Image.new_from_icon_name(icon_name)
         responsive.bind(image, pixel_size=config.cfg.layout.icon_size)
         if item["icon_bytes"]:
@@ -68,17 +72,11 @@ class ContentRow:
             "state-set",
             lambda _switch, _state: (on_toggle(self.filename), False)[1],
         )
-        self.version_btn = Gtk.Button(
-            icon_name=config.cfg.icons.versions,
-            tooltip_text=change_version_tooltip or "",
-            valign=Gtk.Align.CENTER,
-            visible=self._has_version_action,
-        )
-        self.version_btn.add_css_class("flat")
-        if on_change_version is not None:
-            self.version_btn.connect(
-                "clicked", lambda *_: on_change_version(self.filename)
-            )
+        set_accessible_label(self.switch, self.title)
+        self.warning = Gtk.Image.new_from_icon_name(config.cfg.icons.warning)
+        self.warning.add_css_class("warning")
+        self.warning.set_valign(Gtk.Align.CENTER)
+        self.warning.set_visible(False)
         self.update_btn = Gtk.Button(
             icon_name=config.cfg.icons.update_content,
             tooltip_text=update_tooltip,
@@ -87,20 +85,32 @@ class ContentRow:
         )
         self.update_btn.add_css_class("flat")
         self.update_btn.connect("clicked", lambda *_: on_update(self.filename))
-        self.delete_btn = Gtk.Button(
-            icon_name=config.cfg.icons.remove,
-            tooltip_text=delete_tooltip,
-            valign=Gtk.Align.CENTER,
+        set_accessible_label(self.update_btn, update_tooltip)
+
+        menu = Menu("row")
+        if on_change_version is not None:
+            menu.add_section(
+                [
+                    (
+                        change_version_tooltip or "",
+                        lambda: on_change_version(self.filename),
+                    )
+                ]
+            )
+        menu.add_section(
+            [(delete_tooltip, lambda: on_delete(self.filename), True)]
         )
-        self.delete_btn.add_css_class("flat")
-        self.delete_btn.connect("clicked", lambda *_: on_delete(self.filename))
+        self.menu_btn = menu.button(
+            config.cfg.icons.menu, i18n.cfg.more_actions
+        )
+
         suffix = Gtk.Box(
             spacing=config.cfg.layout.row_spacing,
             halign=Gtk.Align.END,
         )
-        suffix.append(self.version_btn)
+        suffix.append(self.warning)
         suffix.append(self.update_btn)
-        suffix.append(self.delete_btn)
+        suffix.append(self.menu_btn)
         suffix.append(self.switch)
         self.row.add_suffix(suffix)
 
@@ -108,8 +118,7 @@ class ContentRow:
         """Show selection checkbox or regular row controls."""
         self._select_mode = active
         self.check.set_visible(active)
-        self.version_btn.set_visible(not active and self._has_version_action)
-        for widget in (self.delete_btn, self.switch):
+        for widget in (self.update_btn, self.menu_btn, self.switch):
             widget.set_visible(not active)
         self._sync_update()
 
@@ -122,9 +131,9 @@ class ContentRow:
     def set_compatibility(
         self, supported_version: str | None, tooltip: str | None
     ) -> None:
-        """Show a warning when the file does not support the selected version."""
-        title = GLib.markup_escape_text(self.title)
-        self.row.set_title(f"{title} ❗" if supported_version else title)
+        """Show a warning icon when the file does not support the version."""
+        self.warning.set_visible(bool(supported_version))
+        self.warning.set_tooltip_text(tooltip if supported_version else None)
         self.row.set_tooltip_text(tooltip if supported_version else None)
 
     def set_update_available(self, available: bool) -> None:

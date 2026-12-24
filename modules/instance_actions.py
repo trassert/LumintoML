@@ -68,13 +68,13 @@ class InstanceActions:
             self.set_busy(False)
             return
         self.on_installed(install_id or "")
-        self.bar.set_status(f"{install_id} {i18n.cfg.installed_suffix}")
-        self.toast(f"{install_id} {i18n.cfg.installed_suffix}")
+        self.bar.set_status(i18n.cfg.installed_message)
+        self.toast(i18n.cfg.installed_message)
         self.set_busy(False)
 
     def play(self, profile: str, install_id: str, user: dict) -> None:
         """Launch the selected instance."""
-        self.bar.set_status(i18n.t("running", install_id=install_id))
+        self.bar.set_status(i18n.cfg.game_running)
         self.set_busy(True)
         run_async(
             lambda: self.service.launch(profile, install_id, user),

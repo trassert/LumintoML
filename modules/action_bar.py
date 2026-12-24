@@ -14,26 +14,33 @@ from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
+from modules.utils import set_accessible_label  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-class ActionBar(Gtk.Box):
+class ActionBar(Gtk.Overlay):
     """Floating island: status, progress, folder and one primary action."""
 
     def __init__(
         self, on_folder: Callable, on_install: Callable, on_play: Callable
     ):
-        super().__init__(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=config.cfg.layout.row_spacing,
-        )
-        self.add_css_class("island")
-        responsive.bind(self, spacing=config.cfg.layout.row_spacing)
+        super().__init__()
+        self.island = Gtk.Box()
+        self.island.add_css_class("island")
+        responsive.bind(self.island, spacing=config.cfg.layout.row_spacing)
 
         self.progress = Gtk.ProgressBar(visible=False)
-        self.progress.add_css_class("osd")
+        self.progress.add_css_class("island-progress")
+        self.progress.set_halign(Gtk.Align.FILL)
+        self.progress.set_valign(Gtk.Align.END)
+        responsive.bind(
+            self.progress,
+            margin_start=config.cfg.layout.island_progress_inset,
+            margin_end=config.cfg.layout.island_progress_inset,
+            margin_bottom=config.cfg.layout.island_progress_inset,
+        )
 
         self.spinner = Adw.Spinner(visible=False)
         responsive.bind(
@@ -55,6 +62,7 @@ class ActionBar(Gtk.Box):
             valign=Gtk.Align.CENTER,
         )
         self.folder.add_css_class("circular")
+        set_accessible_label(self.folder, i18n.cfg.open_folder)
 
         self.install = Gtk.Button(
             label=i18n.cfg.install, icon_name=config.cfg.icons.download
@@ -84,8 +92,9 @@ class ActionBar(Gtk.Box):
         row.append(self.install)
         row.append(self.play)
 
-        self.append(self.progress)
-        self.append(row)
+        self.island.append(row)
+        self.set_child(self.island)
+        self.add_overlay(self.progress)
 
     def set_ready(self, ready: bool) -> None:
         self.play.set_visible(ready)
@@ -93,6 +102,7 @@ class ActionBar(Gtk.Box):
 
     def apply_labels(self) -> None:
         self.folder.set_tooltip_text(i18n.cfg.open_folder)
+        set_accessible_label(self.folder, i18n.cfg.open_folder)
         self.install.set_label(i18n.cfg.install)
         self.play.set_label(i18n.cfg.play)
 

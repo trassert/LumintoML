@@ -166,3 +166,19 @@ export_empty_selection: Select at least one file or folder
 exporting: Exporting…
 exported: "Modpack exported: {path}"
 export_failed: "Export failed: {error}"
+more_actions: More actions
+selected_actions: Actions for selected
+search_profiles: Search profiles
+load_more: Load more
+profile_meta: "{loader}"
+profile_meta_version: "{loader} · {version}"
+installed_message: Installation complete
+game_running: "Launching Minecraft…"
+status_with_loader: "{state} · {loader} {loader_version}"
+main_menu: Main Menu
+shortcuts: Keyboard Shortcuts
+about_app: "About {name}"
+quit: Quit
+source_code: "Source Code"
+version_with_source: "{version} · {source}"
+developer_credit: "Developer: {name}"

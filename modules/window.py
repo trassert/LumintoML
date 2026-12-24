@@ -7,11 +7,12 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.account_button import AccountButton  # noqa: E402
 from modules.action_bar import ActionBar  # noqa: E402
+from modules.app_info import AppInfo  # noqa: E402
 from modules.content_actions import ContentActions  # noqa: E402
 from modules.export_dialog import ExportDialog  # noqa: E402
 from modules.instance_actions import InstanceActions  # noqa: E402
@@ -27,7 +28,11 @@ from modules.settings import Settings  # noqa: E402
 from modules.settings_dialog import SettingsDialog  # noqa: E402
 from modules.sidebar import ProfileSidebar  # noqa: E402
 from modules.users import UserManager  # noqa: E402
-from modules.utils import open_folder, run_async  # noqa: E402
+from modules.utils import (  # noqa: E402
+    open_folder,
+    run_async,
+    set_accessible_label,
+)
 
 
 def load_css() -> None:
@@ -69,6 +74,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.delete_profile,
             self.rename_profile,
             self.export_profile,
+            self.open_profile_folder,
         )
         self.content_actions = ContentActions(
             self,
@@ -124,16 +130,18 @@ class LauncherWindow(Adw.ApplicationWindow):
         )
         self.sidebar_toggle.add_css_class("flat")
         self.sidebar_toggle.connect("clicked", self.toggle_sidebar)
-        self.settings_button = Gtk.Button(
-            icon_name=config.cfg.icons.settings,
-            tooltip_text=i18n.cfg.settings,
+        set_accessible_label(self.sidebar_toggle, i18n.cfg.toggle_profiles)
+        self.menu_button = Gtk.MenuButton(
+            icon_name=config.cfg.icons.primary_menu,
+            tooltip_text=i18n.cfg.main_menu,
+            primary=True,
         )
-        self.settings_button.add_css_class("flat")
-        self.settings_button.connect("clicked", self.open_settings)
+        self.menu_button.set_menu_model(self._build_primary_menu())
+        set_accessible_label(self.menu_button, i18n.cfg.main_menu)
 
         header = Adw.HeaderBar(title_widget=self.title_widget)
         header.pack_start(self.sidebar_toggle)
-        header.pack_end(self.settings_button)
+        header.pack_end(self.menu_button)
         header.pack_end(self.accounts)
 
         self.empty = Adw.StatusPage(
@@ -222,6 +230,52 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.reload_profiles()
         self.load_versions()
 
+    def _build_primary_menu(self) -> Gio.Menu:
+        """Build the standard primary menu."""
+        section = Gio.Menu()
+        section.append(i18n.cfg.settings, "app.preferences")
+        section.append(i18n.cfg.shortcuts, "app.shortcuts")
+        section.append(
+            i18n.t("about_app", name=config.cfg.app.name), "app.about"
+        )
+        menu = Gio.Menu()
+        menu.append_section(None, section)
+        return menu
+
+    def show_shortcuts(self, *_args) -> None:
+        """Show the standard keyboard shortcuts dialog."""
+        dialog = Adw.ShortcutsDialog()
+        section = Adw.ShortcutsSection(title=i18n.cfg.shortcuts)
+        items = (
+            (i18n.cfg.new_profile, "app.new-profile"),
+            (i18n.cfg.settings, "app.preferences"),
+            (i18n.cfg.shortcuts, "app.shortcuts"),
+            (i18n.cfg.toggle_profiles, "app.toggle-sidebar"),
+            (i18n.cfg.quit, "app.quit"),
+        )
+        for title, action_name in items:
+            section.add(Adw.ShortcutsItem(title=title, action_name=action_name))
+        dialog.add(section)
+        dialog.present(self)
+
+    def show_about(self, *_args) -> None:
+        """Show the standard About dialog."""
+        info = AppInfo()
+        dialog = Adw.AboutDialog(
+            application_name=config.cfg.app.name,
+            application_icon=config.cfg.app.id,
+            developer_name=i18n.t(
+                "developer_credit", name=config.cfg.app.developer
+            ),
+            version=i18n.t(
+                "version_with_source",
+                version=info.version or i18n.cfg.unknown,
+                source=info.source_label(),
+            ),
+        )
+        dialog.add_link(i18n.cfg.source_code, config.cfg.app.source_url)
+        dialog.present(self)
+
     def initial_size(self) -> tuple[int, int]:
         """Return an initial window size adapted to the primary monitor."""
         width, height = config.cfg.window.size
@@ -275,6 +329,10 @@ class LauncherWindow(Adw.ApplicationWindow):
     def refresh_strings(self) -> None:
         """Re-apply translated text to persistent widgets after a locale change."""
         self.sidebar_toggle.set_tooltip_text(i18n.cfg.toggle_profiles)
+        set_accessible_label(self.sidebar_toggle, i18n.cfg.toggle_profiles)
+        self.menu_button.set_tooltip_text(i18n.cfg.main_menu)
+        set_accessible_label(self.menu_button, i18n.cfg.main_menu)
+        self.menu_button.set_menu_model(self._build_primary_menu())
         self.empty.set_title(i18n.cfg.no_profile_selected)
         self.empty.set_description(i18n.cfg.new_profile_desc)
         self.empty_button.set_label(i18n.cfg.new_profile)
@@ -379,12 +437,14 @@ class LauncherWindow(Adw.ApplicationWindow):
         title = profile or config.cfg.app.name
         if self.title_widget.get_title() != title:
             self.title_widget.set_title(title)
+        self.profiles.refresh_metadata(profile)
         self.stack.set_visible_child_name("main" if profile else "empty")
         self.page.set_state(
             version,
             install_id,
             ready,
             loading=not self.page.version_row.get_sensitive(),
+            loader_version=self.loader_version,
         )
         mods = self.service.content.mods(profile)
         resourcepacks = self.service.content.resourcepacks(profile)
@@ -507,6 +567,10 @@ class LauncherWindow(Adw.ApplicationWindow):
             self, self.service, name, self.toast, author=author
         ).present()
 
+    def open_profile_folder(self, name: str) -> None:
+        """Open the directory of a specific profile."""
+        open_folder(self, self.service.profiles.directory(name))
+
     def open_instance_folder(self) -> None:
         """Open the selected profile directory."""
         profile = self.profiles.selected()
@@ -563,17 +627,67 @@ class LauncherApp(Adw.Application):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        self.window: LauncherWindow | None = None
         self.connect("activate", self.on_activate)
+        self.connect("startup", self.on_startup)
+        for name, handler in (
+            ("new-profile", self._new_profile),
+            ("preferences", self._preferences),
+            ("shortcuts", self._shortcuts),
+            ("about", self._about),
+            ("toggle-sidebar", self._toggle_sidebar),
+            ("quit", self.quit),
+        ):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect(
+                "activate", lambda *_args, callback=handler: callback()
+            )
+            self.add_action(action)
+
+    def on_startup(self, _app: Adw.Application) -> None:
+        """Register application keyboard shortcuts."""
+        for action, accels in (
+            ("app.new-profile", ["<Control>n"]),
+            ("app.preferences", ["<Control>comma"]),
+            ("app.shortcuts", ["<Control>question", "F1"]),
+            ("app.toggle-sidebar", ["F9"]),
+            ("app.quit", ["<Control>q"]),
+        ):
+            self.set_accels_for_action(action, accels)
+
+    def _new_profile(self) -> None:
+        if self.window:
+            self.window.new_profile()
+
+    def _preferences(self) -> None:
+        if self.window:
+            self.window.open_settings()
+
+    def _shortcuts(self) -> None:
+        if self.window:
+            self.window.show_shortcuts()
+
+    def _about(self) -> None:
+        if self.window:
+            self.window.show_about()
+
+    def _toggle_sidebar(self) -> None:
+        if self.window:
+            self.window.toggle_sidebar(None)
 
     def on_activate(self, app: Adw.Application) -> None:
-        """Create the main window."""
+        """Create or present the main window."""
+        if self.window is not None:
+            self.window.present()
+            return
         root = MinecraftService.default_root()
         settings = Settings(root / config.cfg.files.state_file)
         i18n.init(settings)
         responsive.load(settings)
         load_css()
-        LauncherWindow(
+        self.window = LauncherWindow(
             MinecraftService(root, settings),
             UserManager(settings),
             application=app,
-        ).present()
+        )
+        self.window.present()

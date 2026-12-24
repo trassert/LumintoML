@@ -2,6 +2,8 @@ app:
   id: bit.trassert.LumintoML
   name: LumintoML
   command: luminto
+  developer: trassert
+  source_url: "https://github.com/trassert/LumintoML"
   version: ""
 
 files:
@@ -25,7 +27,7 @@ files:
   applications_dir: .local/share/applications
 
 window:
-  size: [820, 560]
+  size: [800, 600]
   reference_width: 1366
   min_size_scale: 1.0
   max_size_scale: 1.8
@@ -56,6 +58,7 @@ layout:
   avatar_header: 22
   avatar_row: 32
   popover_width: 260
+  menu_width: 200
   popover_spacing: 6
   popover_margin: 6
   spinner_size: 16
@@ -63,8 +66,10 @@ layout:
   icon_size: 32
   icon_radius: 6
   icon_spacing: 6
-  settings_width: 400
-  settings_height: 300
+  flag_width: 20
+  flag_height: 14
+  settings_width: 520
+  settings_height: 420
   search_width: 520
   search_height: 640
   scale_label_width: 4
@@ -73,6 +78,8 @@ layout:
   group_spacing: 12
   row_spacing: 8
   list_spacing: 4
+  sidebar_search_margin: 8
+  island_progress_inset: 8
   render_batch_size: 10
   search_debounce: 300
 
@@ -229,11 +236,13 @@ icons:
   remove: user-trash-symbolic
   check: object-select-symbolic
   menu: view-more-symbolic
+  primary_menu: open-menu-symbolic
   update_content: software-update-available-symbolic
   select_all: edit-select-all-symbolic
   disable_content: list-remove-symbolic
   close: window-close-symbolic
   versions: view-list-symbolic
+  warning: dialog-warning-symbolic
 
 i18n:
   default_locale: en

@@ -13,7 +13,11 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
-from modules.utils import pixbuf_from_bytes, run_async  # noqa: E402
+from modules.utils import (  # noqa: E402
+    pixbuf_from_bytes,
+    run_async,
+    set_accessible_label,
+)
 from modules.version_dialog import VersionDialog  # noqa: E402
 
 if TYPE_CHECKING:
@@ -26,7 +30,6 @@ class _ModrinthSearchBase(Adw.Window):
     """Base class for Modrinth search dialogs with pagination and debounce."""
 
     icon_name = config.cfg.icons.mod
-    install_tooltip = ""
 
     def __init__(
         self, parent: Gtk.Widget, title: str, service: MinecraftService
@@ -50,10 +53,13 @@ class _ModrinthSearchBase(Adw.Window):
         self.total_hits = 0
         self._search_timer_id: int | None = None
         self._request = 0
+        self._append = False
+        self.install_action_label = ""
 
         self.search_entry = Gtk.SearchEntry(
             placeholder_text=i18n.t("search", title=title)
         )
+        set_accessible_label(self.search_entry, i18n.t("search", title=title))
         self.search_entry.connect("search-changed", self._on_search)
 
         self.status_label = Gtk.Label(xalign=0, wrap=True, visible=False)
@@ -64,24 +70,13 @@ class _ModrinthSearchBase(Adw.Window):
         self.scroll = Gtk.ScrolledWindow(child=self.list_box, vexpand=True)
         self.scroll.add_css_class("search-scroll")
 
-        self.prev_btn = Gtk.Button(label=i18n.cfg.previous, sensitive=False)
-        self.next_btn = Gtk.Button(label=i18n.cfg.next, sensitive=False)
-        self.prev_btn.connect(
-            "clicked",
-            lambda *_: self._change_page(-config.cfg.modrinth.search_limit),
-        )
-        self.next_btn.connect(
-            "clicked",
-            lambda *_: self._change_page(config.cfg.modrinth.search_limit),
-        )
-
-        paginator = Gtk.Box(
-            spacing=config.cfg.layout.paginator_spacing,
+        self.load_more = Gtk.Button(
+            label=i18n.cfg.load_more,
             halign=Gtk.Align.CENTER,
-            margin_top=config.cfg.layout.popover_margin,
+            visible=False,
         )
-        paginator.append(self.prev_btn)
-        paginator.append(self.next_btn)
+        self.load_more.add_css_class("pill")
+        self.load_more.connect("clicked", lambda *_: self._do_search(True))
 
         self.box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
@@ -94,7 +89,7 @@ class _ModrinthSearchBase(Adw.Window):
         self.box.append(self.search_entry)
         self.box.append(self.status_label)
         self.box.append(self.scroll)
-        self.box.append(paginator)
+        self.box.append(self.load_more)
 
         content = Adw.ToolbarView()
         content.add_top_bar(
@@ -119,20 +114,17 @@ class _ModrinthSearchBase(Adw.Window):
         self._do_search()
         return False
 
-    def _change_page(self, delta: int) -> None:
-        """Move the result offset and search again."""
-        self.offset = max(0, self.offset + delta)
-        self._do_search()
-
     def _set_status(self, text: str | None) -> None:
         """Show or hide a search status message."""
         self.status_label.set_text(text or "")
         self.status_label.set_visible(bool(text))
 
-    def _do_search(self) -> None:
+    def _do_search(self, append: bool = False) -> None:
         """Start an asynchronous search and ignore stale responses."""
         self._request += 1
         request_id = self._request
+        self._append = append
+        self.load_more.set_sensitive(False)
         self._set_status(None)
         run_async(
             lambda: self._fetch(self.offset),
@@ -150,6 +142,7 @@ class _ModrinthSearchBase(Adw.Window):
             return
         if error:
             self._set_status(i18n.t("search_failed", error=error))
+            self.load_more.set_sensitive(True)
             return
         self._populate(data or {})
 
@@ -158,23 +151,27 @@ class _ModrinthSearchBase(Adw.Window):
         raise NotImplementedError
 
     def _populate(self, data: dict) -> None:
-        """Render one page of search results."""
+        """Render a page of search results or append the next page."""
         hits = data.get("hits", [])
         self.total_hits = data.get("total_hits", 0)
-        self.prev_btn.set_sensitive(self.offset > 0)
-        self.next_btn.set_sensitive(
-            self.offset + config.cfg.modrinth.search_limit < self.total_hits
-        )
         self._set_status(None)
-        self.list_box.remove_all()
+        if not self._append:
+            self.list_box.remove_all()
+            self.offset = 0
         for hit in hits:
             self._add_hit_row(hit)
+        self.offset += len(hits)
+        self.load_more.set_sensitive(True)
+        self.load_more.set_visible(bool(hits) and self.offset < self.total_hits)
 
     def _add_hit_row(self, hit: dict) -> None:
-        """Add a generic project row with install action."""
+        """Add a generic project row with metadata and install action."""
         title = GLib.markup_escape_text(hit.get("title", ""))
-        description = GLib.markup_escape_text(hit.get("description", ""))
-        row = Adw.ExpanderRow(title=title, subtitle=description)
+        description = hit.get("description", "")
+        row = Adw.ActionRow(
+            title=title, subtitle=GLib.markup_escape_text(description)
+        )
+        row.set_tooltip_text(description)
 
         image = Gtk.Image.new_from_icon_name(self.icon_name)
         responsive.bind(image, pixel_size=config.cfg.layout.icon_size)
@@ -183,22 +180,37 @@ class _ModrinthSearchBase(Adw.Window):
 
         author = GLib.markup_escape_text(hit.get("author", i18n.cfg.unknown))
         downloads = hit.get("downloads", 0)
-        detail = Adw.ActionRow(
-            title=i18n.t("author", name=author),
-            subtitle=i18n.t("downloads", count=f"{downloads:,}"),
+        meta = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            valign=Gtk.Align.CENTER,
+            spacing=config.cfg.layout.popover_spacing,
         )
-        row.add_row(detail)
+        for text in (
+            i18n.t("author", name=author),
+            i18n.t("downloads", count=f"{downloads:,}"),
+        ):
+            label = Gtk.Label(label=text, xalign=1)
+            label.add_css_class("dim-label")
+            label.add_css_class("caption")
+            meta.append(label)
 
         install_btn = Gtk.Button(
+            label=self.install_action_label,
             icon_name=config.cfg.icons.download,
-            tooltip_text=self.install_tooltip,
+            tooltip_text=self.install_action_label,
             valign=Gtk.Align.CENTER,
         )
         install_btn.add_css_class("flat")
+        set_accessible_label(install_btn, self.install_action_label)
         install_btn.connect(
             "clicked", lambda _button, item=hit: self._on_install(item)
         )
-        row.add_suffix(install_btn)
+        suffix = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing, valign=Gtk.Align.CENTER
+        )
+        suffix.append(meta)
+        suffix.append(install_btn)
+        row.add_suffix(suffix)
         self.list_box.append(row)
 
     def _on_install(self, hit: dict) -> None:
@@ -238,7 +250,7 @@ class ModrinthDialog(_ModrinthSearchBase):
         on_installed: Callable[[], None],
     ):
         super().__init__(parent, i18n.cfg.browse_mods, service)
-        self.install_tooltip = i18n.cfg.install_mod
+        self.install_action_label = i18n.cfg.install_mod
         self.profile = profile
         self.loader = loader
         self.version = version
@@ -292,7 +304,7 @@ class ResourcePackDialog(_ModrinthSearchBase):
         on_installed: Callable[[], None],
     ):
         super().__init__(parent, i18n.cfg.browse_resourcepacks, service)
-        self.install_tooltip = i18n.cfg.install_resourcepack
+        self.install_action_label = i18n.cfg.install_resourcepack
         self.profile = profile
         self.on_installed = on_installed
         self._do_search()

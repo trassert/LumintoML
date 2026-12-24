@@ -37,7 +37,7 @@ class ModpackDialog(_ModrinthSearchBase):
         on_created: Callable[[str, str | None], None],
     ):
         super().__init__(parent, i18n.cfg.browse_modpacks, service)
-        self.install_tooltip = i18n.cfg.install_modpack
+        self.install_action_label = i18n.cfg.install_modpack
         self.on_created = on_created
         self.loader = config.cfg.loaders.fabric
         self.version: str | None = None
@@ -79,7 +79,7 @@ class ModpackDialog(_ModrinthSearchBase):
         filters.append(version_group)
         self.box.insert_child_after(filters, self.search_entry)
 
-        self.status_spinner = Adw.Spinner()
+        self.status_spinner = Adw.Spinner(visible=False)
         responsive.bind(
             self.status_spinner,
             width_request=config.cfg.layout.spinner_size,
@@ -113,6 +113,8 @@ class ModpackDialog(_ModrinthSearchBase):
         )
         status_box.append(row)
         status_box.append(self.progress)
+        self.status_box = status_box
+        self.status_box.set_visible(False)
         self.box.append(status_box)
 
         self._load_versions()
@@ -177,6 +179,7 @@ class ModpackDialog(_ModrinthSearchBase):
         """Start an asynchronous modpack installation."""
         self._cancel = False
         self._created_profile = None
+        self.status_box.set_visible(True)
         self.status_spinner.set_visible(True)
         self.progress.set_visible(True)
         self.progress.set_fraction(0.0)
@@ -329,6 +332,8 @@ class ModpackDialog(_ModrinthSearchBase):
         self.progress.set_visible(False)
         self.cancel_btn.set_visible(False)
         if error:
+            self.status_box.set_visible(True)
+        if error:
             if self._created_profile:
                 self.service.profiles.delete(self._created_profile)
                 self._created_profile = None
@@ -350,4 +355,5 @@ class ModpackDialog(_ModrinthSearchBase):
         """Hide the cancellation notice once it has had time to be read."""
         if self.install_label.get_text() == i18n.cfg.install_cancelled:
             self.install_label.set_text("")
+            self.status_box.set_visible(False)
         return False

@@ -14,7 +14,9 @@ from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.content_row import ContentRow  # noqa: E402
+from modules.menu import Menu  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
+from modules.utils import set_accessible_label  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -122,12 +124,21 @@ class InstancePage(Gtk.Box):
         self.state_icon = Gtk.Image.new_from_icon_name(
             config.cfg.icons.download
         )
+        self.state_spinner = Adw.Spinner(visible=False)
+        responsive.bind(
+            self.state_spinner,
+            width_request=config.cfg.layout.spinner_size,
+            height_request=config.cfg.layout.spinner_size,
+        )
+        state_prefix = Gtk.Box(valign=Gtk.Align.CENTER)
+        state_prefix.append(self.state_spinner)
+        state_prefix.append(self.state_icon)
         self.state_label = Gtk.Label(
             xalign=1, ellipsize=Pango.EllipsizeMode.END, label="—"
         )
         self.state_label.add_css_class("dim-label")
         self.state_row = Adw.ActionRow(title=i18n.cfg.status)
-        self.state_row.add_prefix(self.state_icon)
+        self.state_row.add_prefix(state_prefix)
         self.state_row.add_suffix(self.state_label)
 
         self.mods_row = Adw.ExpanderRow(title=i18n.cfg.mods, visible=False)
@@ -141,6 +152,7 @@ class InstancePage(Gtk.Box):
             valign=Gtk.Align.CENTER,
         )
         self.add_mod_btn.add_css_class("flat")
+        set_accessible_label(self.add_mod_btn, i18n.cfg.add_mod)
         self.add_mod_btn.connect("clicked", lambda *_: self.on_add_mod())
         self.mods_row.add_suffix(self.add_mod_btn)
         self.mods_row.add_row(self._build_toolbar(mods_section))
@@ -161,6 +173,7 @@ class InstancePage(Gtk.Box):
             valign=Gtk.Align.CENTER,
         )
         self.add_rp_btn.add_css_class("flat")
+        set_accessible_label(self.add_rp_btn, i18n.cfg.add_resourcepack)
         self.add_rp_btn.connect(
             "clicked", lambda *_: self.on_add_resourcepack()
         )
@@ -205,109 +218,89 @@ class InstancePage(Gtk.Box):
 
     def _build_menu(self, section: str) -> Gtk.MenuButton:
         """Build the content actions menu for a section."""
-        box = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=config.cfg.layout.list_spacing,
-        )
-        popover = Gtk.Popover(child=box)
-        actions = [
-            (i18n.cfg.check_updates, lambda: self.on_check_updates(section)),
+        menu = Menu("content")
+        primary = [
+            (
+                i18n.cfg.check_updates,
+                lambda: self.on_check_updates(section),
+            ),
             (i18n.cfg.update_all, lambda: self.on_update_all(section)),
         ]
         if section == config.cfg.content.sections.mods:
-            actions.append(
+            primary.append(
                 (
                     i18n.cfg.check_dependencies,
                     lambda: self.on_check_dependencies(),
                 )
             )
-        actions.append(
+        primary.append(
             (i18n.cfg.select_items, lambda: self.select_mode(section))
         )
-        for label, callback in actions:
-            button = Gtk.Button(label=label)
-            button.add_css_class("flat")
-            button.connect(
-                "clicked",
-                lambda *_, action=callback, menu=popover: (
-                    action(),
-                    menu.popdown(),
-                ),
-            )
-            box.append(button)
-        menu_btn = Gtk.MenuButton(
-            icon_name=config.cfg.icons.menu,
-            tooltip_text=i18n.cfg.content_actions,
-            valign=Gtk.Align.CENTER,
-        )
-        menu_btn.add_css_class("flat")
-        menu_btn.set_popover(popover)
-        return menu_btn
+        menu.add_section(primary)
+        button = menu.button(config.cfg.icons.menu, i18n.cfg.content_actions)
+        button.set_sensitive(True)
+        return button
 
     def _build_toolbar(self, section: str) -> Adw.ActionRow:
         """Build the bulk selection toolbar row of a section."""
-        row = Adw.ActionRow(title=i18n.t("selected_count", count=0))
+        row = Adw.ActionRow(
+            title=i18n.t("selected_count", count=0), visible=False
+        )
         select_all = Gtk.ToggleButton(
             icon_name=config.cfg.icons.select_all,
             tooltip_text=i18n.cfg.select_all,
             valign=Gtk.Align.CENTER,
         )
         select_all.add_css_class("flat")
+        set_accessible_label(select_all, i18n.cfg.select_all)
         select_all.connect(
             "toggled",
             lambda button: self._on_select_all(section, button.get_active()),
         )
-        enable_btn = Gtk.Button(
-            icon_name=config.cfg.icons.check,
-            tooltip_text=i18n.cfg.enable_selected,
-            valign=Gtk.Align.CENTER,
+        menu = Menu("bulk")
+        menu.add_section(
+            [
+                (
+                    i18n.cfg.enable_selected,
+                    lambda: self._bulk_enabled(section, True),
+                ),
+                (
+                    i18n.cfg.disable_selected,
+                    lambda: self._bulk_enabled(section, False),
+                ),
+            ]
         )
-        enable_btn.add_css_class("flat")
-        enable_btn.connect(
-            "clicked", lambda *_: self._bulk_enabled(section, True)
+        menu.add_section(
+            [
+                (
+                    i18n.cfg.delete_selected,
+                    lambda: self._bulk_delete(section),
+                    True,
+                )
+            ]
         )
-        disable_btn = Gtk.Button(
-            icon_name=config.cfg.icons.disable_content,
-            tooltip_text=i18n.cfg.disable_selected,
-            valign=Gtk.Align.CENTER,
+        actions_btn = menu.button(
+            config.cfg.icons.menu, i18n.cfg.selected_actions
         )
-        disable_btn.add_css_class("flat")
-        disable_btn.connect(
-            "clicked", lambda *_: self._bulk_enabled(section, False)
-        )
-        delete_btn = Gtk.Button(
-            icon_name=config.cfg.icons.remove,
-            tooltip_text=i18n.cfg.delete_selected,
-            valign=Gtk.Align.CENTER,
-        )
-        delete_btn.add_css_class("flat")
-        delete_btn.connect("clicked", lambda *_: self._bulk_delete(section))
         cancel_btn = Gtk.Button(
             icon_name=config.cfg.icons.close,
             tooltip_text=i18n.cfg.cancel,
             valign=Gtk.Align.CENTER,
         )
         cancel_btn.add_css_class("flat")
+        set_accessible_label(cancel_btn, i18n.cfg.cancel)
         cancel_btn.connect("clicked", lambda *_: self.exit_selection(section))
         suffix = Gtk.Box(
             spacing=config.cfg.layout.row_spacing,
             halign=Gtk.Align.END,
         )
-        for widget in (
-            select_all,
-            enable_btn,
-            disable_btn,
-            delete_btn,
-            cancel_btn,
-        ):
+        for widget in (select_all, actions_btn, cancel_btn):
             suffix.append(widget)
         row.add_suffix(suffix)
         self._toolbars[section] = {
             "row": row,
             "select_all": select_all,
-            "enable": enable_btn,
-            "disable": disable_btn,
-            "delete": delete_btn,
+            "actions": actions_btn,
             "cancel": cancel_btn,
         }
         return row
@@ -342,10 +335,11 @@ class InstancePage(Gtk.Box):
         for section in self._sections:
             toolbar = self._toolbars[section]
             toolbar["select_all"].set_tooltip_text(i18n.cfg.select_all)
-            toolbar["enable"].set_tooltip_text(i18n.cfg.enable_selected)
-            toolbar["disable"].set_tooltip_text(i18n.cfg.disable_selected)
-            toolbar["delete"].set_tooltip_text(i18n.cfg.delete_selected)
+            set_accessible_label(toolbar["select_all"], i18n.cfg.select_all)
+            toolbar["actions"].set_tooltip_text(i18n.cfg.selected_actions)
+            set_accessible_label(toolbar["actions"], i18n.cfg.selected_actions)
             toolbar["cancel"].set_tooltip_text(i18n.cfg.cancel)
+            set_accessible_label(toolbar["cancel"], i18n.cfg.cancel)
             self._sync_toolbar(section)
             self._apply_section_rows(section)
 
@@ -419,9 +413,12 @@ class InstancePage(Gtk.Box):
         install_id: str | None,
         installed: bool,
         loading: bool,
+        loader_version: str | None = None,
     ) -> None:
         """Update the version status row."""
         self.version, self.install_id = version, install_id
+        self.state_spinner.set_visible(loading)
+        self.state_icon.set_visible(not loading)
         if loading:
             text, icon = i18n.cfg.loading_versions, config.cfg.icons.download
         elif not version:
@@ -430,14 +427,20 @@ class InstancePage(Gtk.Box):
                 config.cfg.icons.download,
             )
         elif installed:
-            text, icon = (
-                f"{i18n.cfg.ready_to_play} · {install_id}",
-                config.cfg.icons.check,
-            )
+            text, icon = i18n.cfg.ready_to_play, config.cfg.icons.check
         else:
-            text, icon = (
-                f"{i18n.cfg.not_installed} · {install_id}",
-                config.cfg.icons.download,
+            text, icon = i18n.cfg.not_installed, config.cfg.icons.download
+        if (
+            version
+            and loader_version
+            and not loading
+            and self.loader != config.cfg.loaders.vanilla
+        ):
+            text = i18n.t(
+                "status_with_loader",
+                state=text,
+                loader=self._loader_title(self.loader),
+                loader_version=loader_version,
             )
 
         if self.state_label.get_text() != text:
@@ -446,6 +449,13 @@ class InstancePage(Gtk.Box):
         self.state_label.remove_css_class("success")
         if installed and not loading:
             self.state_label.add_css_class("success")
+
+    def _loader_title(self, loader_id: str) -> str:
+        """Return the display title of a loader."""
+        for item in config.cfg.loaders.list:
+            if item[0] == loader_id:
+                return item[1]
+        return loader_id
 
     def set_update_available(self, section: str, filenames: set[str]) -> None:
         """Store and highlight files that have available updates."""
@@ -508,8 +518,7 @@ class InstancePage(Gtk.Box):
         toolbar["select_all"].set_active(all_selected)
         toolbar["select_all"].set_sensitive(bool(items))
         self._syncing_toolbar = False
-        for key in ("enable", "disable", "delete"):
-            toolbar[key].set_sensitive(bool(selected))
+        toolbar["actions"].set_sensitive(bool(selected))
 
     def _on_select_all(self, section: str, active: bool) -> None:
         """Select or deselect all items of a section."""
@@ -619,6 +628,9 @@ class InstancePage(Gtk.Box):
         state["expander"].set_subtitle(
             f"{len(items)} {i18n.cfg.installed_suffix}" if items else empty_text
         )
+        state["expander"].set_enable_expansion(bool(items))
+        if not items:
+            state["expander"].set_expanded(False)
         if self._selection_mode[section]:
             self._sync_toolbar(section)
         if state["expander"].get_visible() and state["expander"].get_expanded():

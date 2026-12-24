@@ -13,7 +13,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.responsive import responsive  # noqa: E402
-from modules.utils import run_async  # noqa: E402
+from modules.utils import run_async, set_accessible_label  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -200,11 +200,13 @@ class VersionDialog(Adw.Window):
             row.add_prefix(Gtk.Image.new_from_icon_name(config.cfg.icons.check))
         else:
             install_btn = Gtk.Button(
+                label=i18n.cfg.install_mod,
                 icon_name=config.cfg.icons.download,
                 tooltip_text=i18n.cfg.install_mod,
                 valign=Gtk.Align.CENTER,
             )
             install_btn.add_css_class("flat")
+            set_accessible_label(install_btn, i18n.cfg.install_mod)
             install_btn.connect(
                 "clicked", lambda _button, data=version: self._install(data)
             )

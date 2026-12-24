@@ -15,6 +15,11 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def set_accessible_label(widget: Gtk.Widget, label: str) -> None:
+    """Set an accessible name for an icon-only or ambiguous control."""
+    widget.update_property([Gtk.AccessibleProperty.LABEL], [label])
+
+
 def rounded_pixbuf(pixbuf: GdkPixbuf.Pixbuf, radius: int) -> GdkPixbuf.Pixbuf:
     """Return a pixbuf with rounded transparent corners."""
     if not pixbuf.get_has_alpha():
