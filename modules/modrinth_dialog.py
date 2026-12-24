@@ -177,6 +177,7 @@ class _ModrinthSearchBase(Adw.Window):
         row = Adw.ExpanderRow(title=title, subtitle=description)
 
         image = Gtk.Image.new_from_icon_name(self.icon_name)
+        image.add_css_class("rounded-icon")
         responsive.bind(image, pixel_size=config.cfg.layout.icon_size)
         row.add_prefix(image)
         self._load_icon_async(hit.get("icon_url"), image)

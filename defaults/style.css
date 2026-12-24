@@ -6,6 +6,10 @@ window image {
     -gtk-icon-size: 1.12em;
 }
 
+.rounded-icon {
+    border-radius: 0.35em;
+}
+
 window button.circular {
     min-width: 2.32em;
     min-height: 2.32em;

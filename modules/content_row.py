@@ -48,6 +48,7 @@ class ContentRow:
             lambda button: on_select(self.filename, button.get_active()),
         )
         image = Gtk.Image.new_from_icon_name(icon_name)
+        image.add_css_class("rounded-icon")
         responsive.bind(image, pixel_size=config.cfg.layout.icon_size)
         if item["icon_bytes"]:
             with contextlib.suppress(GLib.Error):

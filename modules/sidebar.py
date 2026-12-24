@@ -109,7 +109,9 @@ class ProfileSidebar(Gtk.Box):
         pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(
             str(icon_path), size, size, False
         )
-        return Gtk.Image.new_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
+        img = Gtk.Image.new_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
+        img.add_css_class("rounded-icon")
+        return img
 
     def _actions_menu(self, name: str) -> Gtk.Widget:
         box = Gtk.Box(
