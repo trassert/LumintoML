@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh 
 
 - Get `.exe` from [Releases](https://github.com/trassert/LumintoML/releases)
 
-## Supported features:
+## Supported features
 - [x] Profiles - allows you to easily manage multiple installations of Minecraft at once.
 - [x] Popular mod loaders: Fabric, Forge, Neoforge, Vanilla
 - [x] Download mods, modpacks, resourcepacks from Modrinth
@@ -36,8 +36,14 @@ curl -fsSL https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh 
 
 ## Screenshots
 
+<p align="center">
 <img src="images/launcher-en.png" alt="Launcher">
+</p>
 
+<p align="center">
 <img src="images/mod-list.png" alt="Mod List">
+</p>
 
+<p align="center">
 <img src="images/rinth-modpacks.png" alt="Modpacks">
+</p>
