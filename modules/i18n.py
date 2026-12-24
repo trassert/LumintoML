@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import yaml
+from sycm import ConfigManager
 
 from modules import config
 
@@ -33,7 +34,7 @@ class LocaleManager:
             settings.get(config.cfg.settings.locale_key)
             or config.cfg.i18n.default_locale
         )
-        self.cfg: config.ConfigFile | None = None
+        self.cfg: ConfigManager | None = None
         self._load_translations()
 
     def _path_for(self, code: str) -> Path:
@@ -50,7 +51,7 @@ class LocaleManager:
         self.locale = code
         if path.exists():
             try:
-                self.cfg = config.ConfigFile(path)
+                self.cfg = ConfigManager(path, encoding="utf-8")
             except (OSError, ValueError, yaml.YAMLError):
                 self.cfg = None
 
