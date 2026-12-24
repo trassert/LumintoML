@@ -11,6 +11,7 @@ files:
   style: defaults/style.css
   profile_marker: .luminto
   state_file: launcher_state.yml
+  crash_log: crash.log
   tmp_suffix: .tmp
   mods_dir: mods
   mod_ext: .jar

@@ -7,7 +7,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.account_button import AccountButton  # noqa: E402
@@ -38,7 +38,10 @@ from modules.utils import (  # noqa: E402
 def load_css() -> None:
     """Load the application stylesheet and UI scale provider."""
     provider = Gtk.CssProvider()
-    provider.load_from_path(str(config.ROOT / config.cfg.files.style))
+    try:
+        provider.load_from_path(str(config.ROOT / config.cfg.files.style))
+    except GLib.Error:
+        return
     Gtk.StyleContext.add_provider_for_display(
         Gdk.Display.get_default(),
         provider,
@@ -279,10 +282,21 @@ class LauncherWindow(Adw.ApplicationWindow):
     def initial_size(self) -> tuple[int, int]:
         """Return an initial window size adapted to the primary monitor."""
         width, height = config.cfg.window.size
-        monitors = Gdk.Display.get_default().get_monitors()
-        if monitors.get_n_items() == 0:
+        try:
+            display = Gdk.Display.get_default()
+            if display is None:
+                return width, height
+            monitors = display.get_monitors()
+            if not monitors or monitors.get_n_items() == 0:
+                return width, height
+            monitor = monitors.get_item(0)
+            if monitor is None:
+                return width, height
+            geometry = monitor.get_geometry()
+            if geometry.width <= 0:
+                return width, height
+        except Exception:
             return width, height
-        geometry = monitors.get_item(0).get_geometry()
         ratio = geometry.width / config.cfg.window.reference_width
         factor = min(
             max(ratio, config.cfg.window.min_size_scale),
