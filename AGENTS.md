@@ -27,7 +27,7 @@ description: Core project rules for all AI assistants
 - doc: documentation
 also perf, refactor, test, build, ci, style.
 
-A commit message is a list of changes, one change per line, each line starting with a type. No paragraphs, no bullet points, no detailed description, for example:
+A commit message is a list of changes on English, one change per line, each line starting with a type. No paragraphs, no bullet points, no detailed description, for example:
 
 ```
 fix: some fix
