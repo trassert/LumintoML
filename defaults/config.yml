@@ -224,8 +224,8 @@ icons:
   mod: application-x-addon-symbolic
   resourcepack: image-x-generic-symbolic
   settings: emblem-system-symbolic
-  sidebar_show: sidebar-show-symbolic
-  sidebar_hide: sidebar-show-symbolic
+  sidebar_show: go-next-symbolic
+  sidebar_hide: go-previous-symbolic
   folder: folder-symbolic
   file: text-x-generic-symbolic
   folder_open: folder-open-symbolic
