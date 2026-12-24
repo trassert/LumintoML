@@ -13,6 +13,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -29,12 +30,14 @@ class ActionBar(Gtk.Box):
             spacing=config.cfg.layout.row_spacing,
         )
         self.add_css_class("island")
+        responsive.bind(self, spacing=config.cfg.layout.row_spacing)
 
         self.progress = Gtk.ProgressBar(visible=False)
         self.progress.add_css_class("osd")
 
-        self.spinner = Adw.Spinner(
-            visible=False,
+        self.spinner = Adw.Spinner(visible=False)
+        responsive.bind(
+            self.spinner,
             width_request=config.cfg.layout.spinner_size,
             height_request=config.cfg.layout.spinner_size,
         )
@@ -74,6 +77,7 @@ class ActionBar(Gtk.Box):
         row = Gtk.Box(
             spacing=config.cfg.layout.bar_spacing, valign=Gtk.Align.CENTER
         )
+        responsive.bind(row, spacing=config.cfg.layout.bar_spacing)
         row.append(self.spinner)
         row.append(self.status)
         row.append(self.folder)

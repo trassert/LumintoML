@@ -17,6 +17,7 @@ from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 from modules import config, i18n  # noqa: E402
 from modules.modrinth import ModrinthError  # noqa: E402
 from modules.modrinth_dialog import _ModrinthSearchBase  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.utils import run_async  # noqa: E402
 
 if TYPE_CHECKING:
@@ -78,8 +79,9 @@ class ModpackDialog(_ModrinthSearchBase):
         filters.append(version_group)
         self.box.insert_child_after(filters, self.search_entry)
 
-        self.status_spinner = Adw.Spinner(
-            visible=False,
+        self.status_spinner = Adw.Spinner()
+        responsive.bind(
+            self.status_spinner,
             width_request=config.cfg.layout.spinner_size,
             height_request=config.cfg.layout.spinner_size,
         )

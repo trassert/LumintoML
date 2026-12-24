@@ -14,6 +14,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.utils import run_async  # noqa: E402
 
 if TYPE_CHECKING:
@@ -37,6 +38,12 @@ class ExportDialog(Adw.Window):
             transient_for=parent,
             title=i18n.cfg.export_title,
             modal=True,
+            default_width=config.cfg.layout.update_width,
+            default_height=config.cfg.layout.update_height,
+        )
+        responsive.style(self)
+        responsive.bind(
+            self,
             default_width=config.cfg.layout.update_width,
             default_height=config.cfg.layout.update_height,
         )

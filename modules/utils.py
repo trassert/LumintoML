@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
 
 from modules import config, i18n
+from modules.responsive import responsive
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
 
 def pixbuf_from_bytes(data: bytes) -> GdkPixbuf.Pixbuf:
     """Decode image bytes directly into an icon-sized pixbuf."""
-    size = config.cfg.layout.icon_size
+    size = responsive.max_scaled(config.cfg.layout.icon_size)
     stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
     return GdkPixbuf.Pixbuf.new_from_stream_at_scale(
         stream, size, size, False, None

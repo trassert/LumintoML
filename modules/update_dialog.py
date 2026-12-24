@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.utils import run_async  # noqa: E402
 
 if TYPE_CHECKING:
@@ -58,9 +59,17 @@ class UpdateDialog(Adw.Window):
             default_width=config.cfg.layout.update_width,
             default_height=config.cfg.layout.update_height,
         )
+        responsive.style(self)
+        responsive.bind(
+            self,
+            default_width=config.cfg.layout.update_width,
+            default_height=config.cfg.layout.update_height,
+        )
         self.connect("close-request", self._on_close)
 
-        self.spinner = Adw.Spinner(
+        self.spinner = Adw.Spinner()
+        responsive.bind(
+            self.spinner,
             width_request=config.cfg.layout.spinner_size,
             height_request=config.cfg.layout.spinner_size,
         )

@@ -13,6 +13,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -50,6 +51,11 @@ class ProfileSidebar(Gtk.Box):
             margin_bottom=config.cfg.layout.content_margin,
         )
         self.placeholder.add_css_class("dim-label")
+        responsive.bind(
+            self.placeholder,
+            margin_top=config.cfg.layout.content_margin,
+            margin_bottom=config.cfg.layout.content_margin,
+        )
         self.list.set_placeholder(self.placeholder)
         self.list.connect("selected-rows-changed", lambda *_: on_selected())
 
@@ -79,7 +85,11 @@ class ProfileSidebar(Gtk.Box):
             row = Adw.ActionRow(title=name)
             row.add_css_class("ellipsis")
             img = self._icon_image(self.service.icon(name))
-            img.set_margin_end(config.cfg.layout.icon_spacing)
+            responsive.bind(
+                img,
+                pixel_size=config.cfg.layout.icon_size,
+                margin_end=config.cfg.layout.icon_spacing,
+            )
             row.add_prefix(img)
             row.add_suffix(self._actions_menu(name))
             self.list.append(row)
@@ -95,15 +105,11 @@ class ProfileSidebar(Gtk.Box):
 
     def _create_icon_image(self, icon_path: Path) -> Gtk.Image:
         """Create an icon widget from a profile icon file."""
+        size = responsive.max_scaled(config.cfg.layout.icon_size)
         pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            str(icon_path),
-            config.cfg.layout.icon_size,
-            config.cfg.layout.icon_size,
-            False,
+            str(icon_path), size, size, False
         )
-        img = Gtk.Image.new_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
-        img.set_pixel_size(config.cfg.layout.icon_size)
-        return img
+        return Gtk.Image.new_from_paintable(Gdk.Texture.new_for_pixbuf(pix))
 
     def _actions_menu(self, name: str) -> Gtk.Widget:
         box = Gtk.Box(

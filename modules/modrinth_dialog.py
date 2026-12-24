@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.utils import pixbuf_from_bytes, run_async  # noqa: E402
 from modules.version_dialog import VersionDialog  # noqa: E402
 
@@ -34,6 +35,12 @@ class _ModrinthSearchBase(Adw.Window):
             transient_for=parent,
             title=title,
             modal=True,
+            default_width=config.cfg.layout.search_width,
+            default_height=config.cfg.layout.search_height,
+        )
+        responsive.style(self)
+        responsive.bind(
+            self,
             default_width=config.cfg.layout.search_width,
             default_height=config.cfg.layout.search_height,
         )
@@ -171,6 +178,7 @@ class _ModrinthSearchBase(Adw.Window):
         row = Adw.ExpanderRow(title=title, subtitle=description)
 
         image = Gtk.Image.new_from_icon_name(self.icon_name)
+        responsive.bind(image, pixel_size=config.cfg.layout.icon_size)
         row.add_prefix(image)
         self._load_icon_async(hit.get("icon_url"), image)
 

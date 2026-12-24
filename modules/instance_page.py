@@ -14,6 +14,7 @@ from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.content_row import ContentRow  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -39,8 +40,9 @@ class InstancePage(Gtk.Box):
         on_delete_many: Callable[[str, list[str]], None],
         on_set_enabled_many: Callable[[str, list[str], bool], None],
     ):
-        super().__init__(
-            orientation=Gtk.Orientation.VERTICAL,
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        responsive.bind(
+            self,
             spacing=config.cfg.layout.content_spacing,
             margin_top=config.cfg.layout.content_margin,
             margin_bottom=config.cfg.layout.content_margin,

@@ -22,6 +22,7 @@ from modules.modrinth_dialog import (  # noqa: E402
     ResourcePackDialog,
 )
 from modules.profile_actions import ProfileActions  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.settings import Settings  # noqa: E402
 from modules.settings_dialog import SettingsDialog  # noqa: E402
 from modules.sidebar import ProfileSidebar  # noqa: E402
@@ -30,9 +31,10 @@ from modules.utils import open_folder, run_async  # noqa: E402
 
 
 def load_css() -> None:
-    """Load the application stylesheet."""
+    """Load the application stylesheet with responsive tier rules."""
+    css = (config.ROOT / config.cfg.files.style).read_text(encoding="utf-8")
     provider = Gtk.CssProvider()
-    provider.load_from_path(str(config.ROOT / config.cfg.files.style))
+    provider.load_from_data(f"{css}\n{responsive.stylesheet()}".encode())
     Gtk.StyleContext.add_provider_for_display(
         Gdk.Display.get_default(),
         provider,
@@ -81,7 +83,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             lambda section, filename: self.page.clear_update(section, filename),
         )
 
-        self.set_default_size(*config.cfg.window.size)
+        self.set_default_size(*self.initial_size())
         self.set_title(config.cfg.app.name)
         self.connect("close-request", lambda *_: self.get_application().quit())
 
@@ -147,11 +149,16 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.empty_button.connect("clicked", lambda *_: self.new_profile())
         self.empty.set_child(self.empty_button)
 
+        self.content_clamp = Adw.Clamp(
+            maximum_size=config.cfg.layout.content_max_width,
+            child=self.page,
+        )
+        responsive.bind(
+            self.content_clamp,
+            maximum_size=config.cfg.layout.content_max_width,
+        )
         scroll = Gtk.ScrolledWindow(
-            child=Adw.Clamp(
-                maximum_size=config.cfg.layout.content_max_width,
-                child=self.page,
-            ),
+            child=self.content_clamp,
             vexpand=True,
         )
         scroll.add_css_class("content-scroll")
@@ -164,6 +171,14 @@ class LauncherWindow(Adw.ApplicationWindow):
         island = Adw.Clamp(
             maximum_size=config.cfg.window.island_max_width,
             child=self.actions,
+            margin_start=config.cfg.window.margin,
+            margin_end=config.cfg.window.margin,
+            margin_top=config.cfg.window.margin_top,
+            margin_bottom=config.cfg.window.margin_bottom,
+        )
+        responsive.bind(
+            island,
+            maximum_size=config.cfg.window.island_max_width,
             margin_start=config.cfg.window.margin,
             margin_end=config.cfg.window.margin,
             margin_top=config.cfg.window.margin_top,
@@ -182,8 +197,14 @@ class LauncherWindow(Adw.ApplicationWindow):
             max_sidebar_width=config.cfg.window.sidebar_max_width,
             pin_sidebar=True,
         )
+        responsive.bind(
+            self.split,
+            min_sidebar_width=config.cfg.window.sidebar_min_width,
+            max_sidebar_width=config.cfg.window.sidebar_max_width,
+        )
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
+        responsive.attach(self)
 
         breakpoint = Adw.Breakpoint.new(
             Adw.BreakpointCondition.parse(config.cfg.window.collapse_breakpoint)
@@ -201,6 +222,20 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         self.reload_profiles()
         self.load_versions()
+
+    def initial_size(self) -> tuple[int, int]:
+        """Return an initial window size adapted to the primary monitor."""
+        width, height = config.cfg.window.size
+        monitors = Gdk.Display.get_default().get_monitors()
+        if monitors.get_n_items() == 0:
+            return width, height
+        geometry = monitors.get_item(0).get_geometry()
+        ratio = geometry.width / config.cfg.window.reference_width
+        factor = min(
+            max(ratio, config.cfg.window.min_size_scale),
+            config.cfg.window.max_size_scale,
+        )
+        return round(width * factor), round(height * factor)
 
     def toast(self, text: str) -> None:
         """Show a transient notification."""

@@ -13,6 +13,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.utils import pixbuf_from_bytes  # noqa: E402
 
 if TYPE_CHECKING:
@@ -47,6 +48,7 @@ class ContentRow:
             lambda button: on_select(self.filename, button.get_active()),
         )
         image = Gtk.Image.new_from_icon_name(icon_name)
+        responsive.bind(image, pixel_size=config.cfg.layout.icon_size)
         if item["icon_bytes"]:
             with contextlib.suppress(GLib.Error):
                 image.set_from_pixbuf(pixbuf_from_bytes(item["icon_bytes"]))
@@ -54,6 +56,7 @@ class ContentRow:
             spacing=config.cfg.layout.row_spacing,
             valign=Gtk.Align.CENTER,
         )
+        responsive.bind(prefix, spacing=config.cfg.layout.row_spacing)
         prefix.append(self.check)
         prefix.append(image)
         self.row.add_prefix(prefix)

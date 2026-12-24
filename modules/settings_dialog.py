@@ -13,6 +13,7 @@ from gi.repository import Adw, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.app_info import AppInfo  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,6 +35,12 @@ class SettingsDialog(Adw.PreferencesWindow):
             title=i18n.cfg.settings,
             transient_for=parent,
             modal=True,
+            default_width=config.cfg.layout.settings_width,
+            default_height=config.cfg.layout.settings_height,
+        )
+        responsive.style(self)
+        responsive.bind(
+            self,
             default_width=config.cfg.layout.settings_width,
             default_height=config.cfg.layout.settings_height,
         )

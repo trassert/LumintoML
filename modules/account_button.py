@@ -13,6 +13,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
+from modules.responsive import responsive  # noqa: E402
 from modules.utils import ask_name  # noqa: E402
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ class AccountButton(Gtk.MenuButton):
         self.avatar = Adw.Avatar(
             size=config.cfg.layout.avatar_header, show_initials=True
         )
+        responsive.bind(self.avatar, size=config.cfg.layout.avatar_header)
         self.nick = Gtk.Label(
             max_width_chars=config.cfg.layout.nick_max_width,
             ellipsize=Pango.EllipsizeMode.END,
@@ -39,6 +41,7 @@ class AccountButton(Gtk.MenuButton):
             orientation=Gtk.Orientation.HORIZONTAL,
             spacing=config.cfg.layout.row_spacing,
         )
+        responsive.bind(child, spacing=config.cfg.layout.row_spacing)
         child.append(self.avatar)
         child.append(self.nick)
         self.set_child(child)
@@ -60,12 +63,14 @@ class AccountButton(Gtk.MenuButton):
     def _build_list(self) -> Gtk.Widget:
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=config.cfg.layout.popover_spacing,
-            margin_top=config.cfg.layout.popover_margin,
-            margin_start=config.cfg.layout.popover_margin,
-            margin_end=config.cfg.layout.popover_margin,
+            spacing=responsive.scaled(config.cfg.layout.popover_spacing),
+            margin_top=responsive.scaled(config.cfg.layout.popover_margin),
+            margin_start=responsive.scaled(config.cfg.layout.popover_margin),
+            margin_end=responsive.scaled(config.cfg.layout.popover_margin),
         )
-        box.set_size_request(config.cfg.layout.popover_width, -1)
+        box.set_size_request(
+            responsive.scaled(config.cfg.layout.popover_width), -1
+        )
 
         listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         listing.add_css_class("boxed-list")
@@ -87,7 +92,9 @@ class AccountButton(Gtk.MenuButton):
         row = Adw.ActionRow(title=name)
         row.add_prefix(
             Adw.Avatar(
-                size=config.cfg.layout.avatar_row, show_initials=True, text=name
+                size=responsive.scaled(config.cfg.layout.avatar_row),
+                show_initials=True,
+                text=name,
             )
         )
 

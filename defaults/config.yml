@@ -26,6 +26,9 @@ files:
 
 window:
   size: [820, 560]
+  reference_width: 1366
+  min_size_scale: 1.0
+  max_size_scale: 1.8
   sidebar_min_width: 200
   sidebar_max_width: 260
   collapse_breakpoint: "max-width: 620sp"
@@ -33,6 +36,23 @@ window:
   margin: 12
   margin_top: 6
   margin_bottom: 12
+
+responsive:
+  css_class_prefix: "scale-"
+  default_tier: normal
+  tiers:
+    small:
+      scale: 0.92
+      condition: "max-width: 699sp"
+    normal:
+      scale: 1.0
+      condition: "min-width: 700sp and max-width: 999sp"
+    large:
+      scale: 1.18
+      condition: "min-width: 1000sp and max-width: 1399sp"
+    xlarge:
+      scale: 1.38
+      condition: "min-width: 1400sp"
 
 layout:
   content_max_width: 560
