@@ -280,7 +280,7 @@ class ModpackDialog(_ModrinthSearchBase):
                 )
             if icon_url:
                 with contextlib.suppress(Exception):
-                    icon = self.modrinth.fetch(icon_url)
+                    icon = self.modrinth.fetch_icon(icon_url)
                     if icon:
                         self.service.profiles.set_icon(safe_name, icon)
         finally:

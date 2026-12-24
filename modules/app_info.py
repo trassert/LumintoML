@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tomllib
 from pathlib import Path
 
@@ -31,6 +32,15 @@ class AppInfo:
         distribution = config.cfg.distribution
         package = config.cfg.app.name.lower()
         root = config.ROOT.resolve()
+        if sys.platform == "win32":
+            bases = [root]
+            if getattr(sys, "frozen", False):
+                bases.append(Path(sys.executable).resolve().parent)
+            marker = distribution.windows_marker
+            if any((base / marker).exists() for base in bases):
+                return "windows"
+            if getattr(sys, "frozen", False):
+                return "portable"
         if Path(distribution.flatpak_marker).exists():
             return "flatpak"
         deb_root = Path(distribution.deb_path.format(package=package))

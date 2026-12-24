@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import zipfile
 from typing import TYPE_CHECKING
@@ -59,6 +60,26 @@ class ModrinthService:
     def fetch(self, url: str) -> bytes:
         """Download raw bytes over the shared keep-alive session."""
         return self._request(url).content
+
+    def icon_url(self, url: str) -> str:
+        """Return a PNG variant of a Modrinth WebP icon URL."""
+        settings = config.cfg.modrinth
+        suffix = settings.icon_webp_suffix
+        if not url.lower().endswith(suffix):
+            return url
+        stem = url[: -len(suffix)]
+        stem = re.sub(settings.icon_size_pattern, "", stem)
+        return f"{stem}{settings.icon_png_suffix}"
+
+    def fetch_icon(self, url: str) -> bytes:
+        """Download an icon, preferring PNG over the WebP thumbnail."""
+        png = self.icon_url(url)
+        if png == url:
+            return self.fetch(url)
+        try:
+            return self.fetch(png)
+        except requests.RequestException:
+            return self.fetch(url)
 
     def _get(self, path: str, params: dict | None = None) -> dict:
         """Fetch and decode a JSON API response."""

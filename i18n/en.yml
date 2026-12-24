@@ -146,6 +146,8 @@ installation_source: Installation source
 source_deb: Debian package
 source_flatpak: Flatpak
 source_source: Source
+source_windows: Windows installer
+source_portable: Windows portable build
 none: None
 export_profile: Export
 export_title: Export Modpack

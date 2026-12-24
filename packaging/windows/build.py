@@ -284,6 +284,13 @@ class WindowsPackageBuilder:
                 f'Name: "{{autodesktop}}\\{self.name}"; '
                 f'Filename: "{{app}}\\{self.exe_name}"; Tasks: desktopicon'
             ),
+            "[INI]",
+            (
+                f'Filename: "{{app}}\\{self.metadata["windows_marker"]}"; '
+                f'Section: "{self.metadata["windows_marker_section"]}"; '
+                f'Key: "{self.metadata["windows_marker_key"]}"; '
+                f'String: "{self.metadata["windows_marker_value"]}"'
+            ),
             "[Run]",
             (
                 f'Filename: "{{app}}\\{self.exe_name}"; '

@@ -141,6 +141,9 @@ modrinth:
     version: "version/{version}"
     version_file: "version_file/{hash}"
   hash_param: algorithm
+  icon_webp_suffix: .webp
+  icon_size_pattern: "_[0-9]+$"
+  icon_png_suffix: .png
 
 settings:
   users_key: users
@@ -180,10 +183,16 @@ distribution:
   flatpak_marker: /.flatpak-info
   deb_path: "/usr/share/{package}"
   source_marker: .git
+  windows_marker: .install-source.ini
+  windows_marker_section: source
+  windows_marker_key: channel
+  windows_marker_value: windows
   source_keys:
     deb: source_deb
     flatpak: source_flatpak
     source: source_source
+    windows: source_windows
+    portable: source_portable
     unknown: unknown
 
 offline:
@@ -216,6 +225,8 @@ i18n:
   default_locale: en
   locales_dir: i18n
   locale_file: "{code}.yml"
+  flags_dir: ico/flags
+  flag_ext: .png
   locales:
-    - [en, English, "🇺🇸"]
-    - [ru, Русский, "🇷🇺"]
+    - [en, English, en]
+    - [ru, Русский, ru]

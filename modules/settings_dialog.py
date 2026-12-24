@@ -16,6 +16,7 @@ from modules.app_info import AppInfo  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
     from modules.settings import Settings
 
@@ -42,11 +43,13 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.row = Adw.ActionRow(title=i18n.cfg.language)
         self.row.set_subtitle(i18n.cfg.select_language)
 
-        labels = [
-            f"{locale[2]} {locale[1]}" if len(locale) > 2 else locale[1]
-            for locale in config.cfg.i18n.locales
-        ]
+        labels = [locale[1] for locale in config.cfg.i18n.locales]
         self.selector = Gtk.DropDown.new_from_strings(labels)
+        factory = Gtk.SignalListItemFactory()
+        factory.connect("setup", self._setup_language_item)
+        factory.connect("bind", self._bind_language_item)
+        self.selector.set_factory(factory)
+        self.selector.set_list_factory(factory)
         self.selector.set_valign(Gtk.Align.CENTER)
         self.selector.set_selected(self._current_index())
         self.selector.connect("notify::selected", self._on_selected)
@@ -88,6 +91,48 @@ class SettingsDialog(Adw.PreferencesWindow):
         page.add(self.java_group)
         page.add(self.about)
         self.add(page)
+
+    def _flag_path(self, locale: list) -> Path | None:
+        """Return the flag image path of a locale, if configured."""
+        if len(locale) < 3 or not locale[2]:
+            return None
+        return (
+            config.ROOT
+            / config.cfg.i18n.flags_dir
+            / f"{locale[2]}{config.cfg.i18n.flag_ext}"
+        )
+
+    def _setup_language_item(
+        self, _factory: Gtk.SignalListItemFactory, item: Gtk.ListItem
+    ) -> None:
+        """Create the flag and language label of a dropdown row."""
+        box = Gtk.Box(
+            spacing=config.cfg.layout.row_spacing,
+            valign=Gtk.Align.CENTER,
+        )
+        box.append(Gtk.Image())
+        box.append(Gtk.Label())
+        item.set_child(box)
+
+    def _bind_language_item(
+        self, _factory: Gtk.SignalListItemFactory, item: Gtk.ListItem
+    ) -> None:
+        """Fill a dropdown row with the matching flag and language name."""
+        position = item.get_position()
+        locales = config.cfg.i18n.locales
+        if position < 0 or position >= len(locales):
+            return
+        locale = locales[position]
+        box = item.get_child()
+        image = box.get_first_child()
+        label = image.get_next_sibling()
+        label.set_label(locale[1])
+        flag = self._flag_path(locale)
+        if flag is not None and flag.exists():
+            image.set_from_file(str(flag))
+            image.set_visible(True)
+        else:
+            image.set_visible(False)
 
     def _current_index(self) -> int:
         """Return the index of the active locale."""

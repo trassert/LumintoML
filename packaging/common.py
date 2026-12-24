@@ -29,6 +29,14 @@ def read_metadata(root: Path) -> dict[str, str]:
         "version": project["version"],
         "description": project["description"],
         "maintainer": f"{author.get('name', '')} <{author.get('email', '')}>",
+        "windows_marker": defaults["distribution"]["windows_marker"],
+        "windows_marker_section": defaults["distribution"][
+            "windows_marker_section"
+        ],
+        "windows_marker_key": defaults["distribution"]["windows_marker_key"],
+        "windows_marker_value": defaults["distribution"][
+            "windows_marker_value"
+        ],
     }
 
 

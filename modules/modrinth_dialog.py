@@ -211,7 +211,7 @@ class _ModrinthSearchBase(Adw.Window):
         if not url:
             return
         run_async(
-            lambda link=url: pixbuf_from_bytes(self.modrinth.fetch(link)),
+            lambda link=url: pixbuf_from_bytes(self.modrinth.fetch_icon(link)),
             lambda pixbuf, _error: (
                 image.set_from_pixbuf(pixbuf) if pixbuf else None
             ),
