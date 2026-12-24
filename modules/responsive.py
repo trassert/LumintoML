@@ -82,9 +82,8 @@ class Responsive:
         return min(max(value, self.min_scale), self.max_scale)
 
     def _update_css(self) -> None:
-        self._provider.load_from_data(
-            f"window {{ font-size: {self.scale}em; }}".encode()
-        )
+        data = f"window {{ font-size: {self.scale}em; }}"
+        self._provider.load_from_data(data, len(data))
 
     def _apply(self, widget, props: dict[str, float]) -> None:
         for prop, value in props.items():
