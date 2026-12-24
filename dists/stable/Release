@@ -1,0 +1,30 @@
+Origin: LumintoML
+Label: LumintoML
+Suite: stable
+Codename: stable
+Architectures: all amd64 arm64 i386 armhf
+Components: main
+Description: LumintoML APT repository
+Date: Thu, 24 Dec 2026 14:51:58 +0000
+MD5Sum:
+ 03b85e849244b2cb288aa0abc193af0a 8595 main/binary-all/Packages
+ 51be625e1dc57d60b153d587fc1927f6 1866 main/binary-all/Packages.gz
+ 03b85e849244b2cb288aa0abc193af0a 8595 main/binary-amd64/Packages
+ 51be625e1dc57d60b153d587fc1927f6 1866 main/binary-amd64/Packages.gz
+ 03b85e849244b2cb288aa0abc193af0a 8595 main/binary-arm64/Packages
+ 51be625e1dc57d60b153d587fc1927f6 1866 main/binary-arm64/Packages.gz
+ 03b85e849244b2cb288aa0abc193af0a 8595 main/binary-i386/Packages
+ 51be625e1dc57d60b153d587fc1927f6 1866 main/binary-i386/Packages.gz
+ 03b85e849244b2cb288aa0abc193af0a 8595 main/binary-armhf/Packages
+ 51be625e1dc57d60b153d587fc1927f6 1866 main/binary-armhf/Packages.gz
+SHA256:
+ 34698724d500d99101ff8ada3973bd2200cbeeaab6d9bd8f028f599bfad19c21 8595 main/binary-all/Packages
+ b949f6b71da863f6a3b7c04d202b391421d24f319dabe49bf6caf24812020b1f 1866 main/binary-all/Packages.gz
+ 34698724d500d99101ff8ada3973bd2200cbeeaab6d9bd8f028f599bfad19c21 8595 main/binary-amd64/Packages
+ b949f6b71da863f6a3b7c04d202b391421d24f319dabe49bf6caf24812020b1f 1866 main/binary-amd64/Packages.gz
+ 34698724d500d99101ff8ada3973bd2200cbeeaab6d9bd8f028f599bfad19c21 8595 main/binary-arm64/Packages
+ b949f6b71da863f6a3b7c04d202b391421d24f319dabe49bf6caf24812020b1f 1866 main/binary-arm64/Packages.gz
+ 34698724d500d99101ff8ada3973bd2200cbeeaab6d9bd8f028f599bfad19c21 8595 main/binary-i386/Packages
+ b949f6b71da863f6a3b7c04d202b391421d24f319dabe49bf6caf24812020b1f 1866 main/binary-i386/Packages.gz
+ 34698724d500d99101ff8ada3973bd2200cbeeaab6d9bd8f028f599bfad19c21 8595 main/binary-armhf/Packages
+ b949f6b71da863f6a3b7c04d202b391421d24f319dabe49bf6caf24812020b1f 1866 main/binary-armhf/Packages.gz

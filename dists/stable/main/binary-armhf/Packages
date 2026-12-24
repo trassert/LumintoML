@@ -1,0 +1,225 @@
+Package: lumintoml
+Version: 0.1.2
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.1.2_all.deb
+Size: 142190
+MD5sum: 43adadcfc226ab680d790faad59176d9
+SHA1: 7959322d8249cd0b91d96191830f015c59555541
+SHA256: 1968227160eca42b78d8b96205b2479f9619f7e159078cc93c027c81984c2723
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.1.3
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.1.3_all.deb
+Size: 142152
+MD5sum: 3fb78d4a58738b80bb85735fb28f1baa
+SHA1: 9c91b32fda070fe4a3e0aa064cab90f5f16a232d
+SHA256: 6474ca3637f1ca58dca7a7cafa0bae27d485a0c742c28de5a47283dbab498850
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.1.4
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.1.4_all.deb
+Size: 142902
+MD5sum: f5bc5d726bdc132346b8538f52457ddf
+SHA1: f2e7da4e7a2156b32f13d281410b58584d40d5ed
+SHA256: f99474067676236030ddea670594d18c065b54101531fa0d671baa007c990742
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.2.0
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.2.0_all.deb
+Size: 150552
+MD5sum: d8596b05b454e8cb02e74fa93ce0e349
+SHA1: 8a9b710887af317f0205f5d674d0e3e5d3cce451
+SHA256: 3cc6e92ee6f9cdadb1dd54f6ec5bc4e31ce8e2518501e7989fec1de6c82b5eab
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.2.1
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.2.1_all.deb
+Size: 150858
+MD5sum: 5a5d26717528224a6644b1b5e74998f7
+SHA1: ebe5e12647d9dafc6fe6d17943bab47d7e9f7d1e
+SHA256: 0404db9892eedd6061fe38c821da5d4b8e0752a1b3a20bd7e01ea9a8a6246af4
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.3.0
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.3.0_all.deb
+Size: 155534
+MD5sum: 390dcb1f42aa7ad8492b2b19b5ffae7a
+SHA1: a6054fd9f69523c1d0174fce51bfcf203e8ce7d9
+SHA256: 508c27344e27aca681c1db0f521343f18e7026f03cc0db299e0fbad14a9d2d5d
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.4.0
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.4.0_all.deb
+Size: 158748
+MD5sum: 0ef3c6bb982ec0ade2d1061c8c663fb6
+SHA1: 7aed5a06f03c42b3e49b042c6b529b34b6dc696d
+SHA256: 4090b5fb9a6ede6e0c6156fae655295cb80429ef694aaf1aab49284d3dfc45bb
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.5.0
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.5.0_all.deb
+Size: 190282
+MD5sum: 6ebb3f47e24921b71ed2039d72ac01a4
+SHA1: edd6b7e77934db78197753d1eb9293255a9e928a
+SHA256: 5c67a4214cf0a99ce69657a43e21a5f92cdc96fbc85ee19d97107c0db20fca12
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.5.1
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.5.1_all.deb
+Size: 190274
+MD5sum: 25661ad3b9f54dfa73098b28ab1a8d00
+SHA1: 7f2e8510eefcdaf615066eafacdfd6bfda8cae7a
+SHA256: 0cc13edcf8f3efa9d7aa964df8f035ac57adde63429ba93eecfc20058a15ee35
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.6.0
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.6.0_all.deb
+Size: 190658
+MD5sum: 7d0668d64ccbd6e5c6b1aa9f166a32c5
+SHA1: 9c35ebdd18787651ceaac39c7d49e555a6d50421
+SHA256: 077944f9743ad410f3346ccfd1ad08d5ee47b3cedd1b5bf8f0d4569ecd146701
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.6.1
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.6.1_all.deb
+Size: 191446
+MD5sum: f9ee36087190e73c6508c9abb4cc87f1
+SHA1: 0bee84bc7937404451bb2de19c0cbe4bc5e344fc
+SHA256: ce63fd191a1456c70bf091d4378bc13fc3c4b74e93503f91df3e189344652986
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.6.2
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.6.2_all.deb
+Size: 191444
+MD5sum: 46cea99108c7257775f2b32ca5ffb676
+SHA1: 8334d607b49499ccc689918d4bec8f0978f7ad08
+SHA256: 962b511f44fc5bac59df0e25bc677679cf6e6b0b4571669794ee6c009c7767cf
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.7.0
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.7.0_all.deb
+Size: 200532
+MD5sum: 856a503d77dc35ecca501ae6e34d1221
+SHA1: a72a45b77a7337c9ec55487c70776a6497e9aa11
+SHA256: 88219fb656e8a2561aedab80b3573401c8ba93cf69401429183940c9e180df8f
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.7.1
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.7.1_all.deb
+Size: 201084
+MD5sum: d67d99e7625b5be64f73107951f6c602
+SHA1: 7289fcd99f35eb2e557708bc7c8622de2fbc6d55
+SHA256: fc4a2ee92140e9c542155ecf086b00a638b35ff18b28a0fe5fb4f821f756207c
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
+Package: lumintoml
+Version: 0.7.2
+Architecture: all
+Maintainer: trassert <trassert86@gmail.com>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libadwaita-1-0, python3-yaml, python3-requests
+Recommends: default-jre | openjdk-21-jre | openjdk-17-jre
+Filename: pool/main/l/lumintoml/lumintoml_0.7.2_all.deb
+Size: 201064
+MD5sum: c6406d47cd13be7b2d1e74721be92553
+SHA1: 94518987735ef93080c70528b0a146e675e568f6
+SHA256: 330306fd02bdbe069b10116502c71bcf337c467d447235b4dda8eecc7e9bca4b
+Section: utils
+Priority: optional
+Description: GTK4 Minecraft launcher
+
