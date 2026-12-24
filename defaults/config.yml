@@ -80,6 +80,8 @@ minecraft:
   profile_version_key: version
   game_version_key: gameVersion
   inherits_from_key: inheritsFrom
+  java_version_key: javaVersion
+  java_component_key: component
   version_meta_suffix: .json
   options_resourcepacks: "resourcePacks:"
   options_pack_prefix: "file/"
@@ -110,6 +112,7 @@ content:
 mrpack:
   dependencies: dependencies
   minecraft_dependency: minecraft
+  skip_dependencies_key: skipDependenciesInstall
   loaders:
     fabric-loader: fabric
     quilt-loader: quilt
@@ -193,7 +196,7 @@ icons:
   resourcepack: image-x-generic-symbolic
   settings: emblem-system-symbolic
   sidebar_show: sidebar-show-symbolic
-  sidebar_hide: sidebar-hide-symbolic
+  sidebar_hide: sidebar-show-symbolic
   folder: folder-symbolic
   file: text-x-generic-symbolic
   folder_open: folder-open-symbolic

@@ -1,3 +1,7 @@
+window {
+    font-family: Cantarell, "Segoe UI", "Noto Sans", sans-serif;
+}
+
 .island {
     background: @card_bg_color;
     color: @card_fg_color;

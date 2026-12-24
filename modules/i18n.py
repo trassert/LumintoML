@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import yaml
-from sycm import ConfigManager
 
 from modules import config
 
@@ -34,7 +33,7 @@ class LocaleManager:
             settings.get(config.cfg.settings.locale_key)
             or config.cfg.i18n.default_locale
         )
-        self.cfg: ConfigManager | None = None
+        self.cfg: config.ConfigFile | None = None
         self._load_translations()
 
     def _path_for(self, code: str) -> Path:
@@ -42,7 +41,7 @@ class LocaleManager:
         return self.locales_dir / config.cfg.i18n.locale_file.format(code=code)
 
     def _load_translations(self) -> None:
-        """Load the active locale file through sycm."""
+        """Load the active locale file as UTF-8."""
         code = self.locale
         path = self._path_for(code)
         if not path.exists():
@@ -51,7 +50,7 @@ class LocaleManager:
         self.locale = code
         if path.exists():
             try:
-                self.cfg = ConfigManager(path)
+                self.cfg = config.ConfigFile(path)
             except (OSError, ValueError, yaml.YAMLError):
                 self.cfg = None
 

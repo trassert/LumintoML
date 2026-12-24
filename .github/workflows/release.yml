@@ -121,10 +121,16 @@ jobs:
             mingw-w64-ucrt-x86_64-libadwaita
             mingw-w64-ucrt-x86_64-gdk-pixbuf2
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-cantarell-fonts
+            mingw-w64-ucrt-x86_64-fontconfig
 
       - name: Install Python dependencies
         shell: msys2 {0}
         run: python -m pip install --no-deps sycm minecraft-launcher-lib
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
 
       - name: Build Windows bundle
         shell: msys2 {0}
@@ -134,7 +140,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LumintoML-windows-x64
-          path: dist/*windows-x64.exe
+          path: |
+            dist/*-windows-x64-setup.exe
+            dist/*-windows-x64.zip
 
       - name: Resolve release tag
         id: release_tag
@@ -157,4 +165,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ steps.release_tag.outputs.tag }}" dist/*windows-x64.exe --clobber
+        run: gh release upload "${{ steps.release_tag.outputs.tag }}" dist/*-windows-x64-setup.exe dist/*-windows-x64.zip --clobber

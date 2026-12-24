@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import TYPE_CHECKING
 
 import gi
@@ -9,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, GdkPixbuf, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 
@@ -77,12 +78,7 @@ class ProfileSidebar(Gtk.Box):
         for name in names:
             row = Adw.ActionRow(title=name)
             row.add_css_class("ellipsis")
-            icon_path = self.service.icon(name)
-            img = (
-                self._create_icon_image(icon_path)
-                if icon_path
-                else Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
-            )
+            img = self._icon_image(self.service.icon(name))
             img.set_margin_end(config.cfg.layout.icon_spacing)
             row.add_prefix(img)
             row.add_suffix(self._actions_menu(name))
@@ -90,7 +86,15 @@ class ProfileSidebar(Gtk.Box):
             if name == previous:
                 self.list.select_row(row)
 
+    def _icon_image(self, icon_path: Path | None) -> Gtk.Image:
+        """Load a profile icon, falling back to the folder icon."""
+        if icon_path is not None:
+            with contextlib.suppress(GLib.Error):
+                return self._create_icon_image(icon_path)
+        return Gtk.Image.new_from_icon_name(config.cfg.icons.folder)
+
     def _create_icon_image(self, icon_path: Path) -> Gtk.Image:
+        """Create an icon widget from a profile icon file."""
         pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(
             str(icon_path),
             config.cfg.layout.icon_size,

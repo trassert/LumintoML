@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -258,6 +259,26 @@ class MinecraftService:
         fallback = mod_loader.get_latest_loader_version(version)
         return mod_loader.get_installed_version(version, fallback), fallback
 
+    def java_executable(self, directory: Path, version: str) -> str:
+        """Resolve Java from the version runtime, falling back to the system."""
+        meta_path = (
+            directory
+            / config.cfg.files.versions_dir
+            / version
+            / f"{version}{config.cfg.minecraft.version_meta_suffix}"
+        )
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+        java_version = meta.get(config.cfg.minecraft.java_version_key) or {}
+        component = java_version.get(config.cfg.minecraft.java_component_key)
+        if component:
+            path = mcl.runtime.get_executable_path(component, str(directory))
+            if path:
+                return path
+        return mcl.utils.get_java_executable()
+
     def install(
         self,
         profile: str,
@@ -267,17 +288,23 @@ class MinecraftService:
         callback: dict,
     ) -> str:
         """Install Minecraft or a mod loader for a profile."""
-        directory = str(self.profiles.directory(profile))
+        directory_path = self.profiles.directory(profile)
+        directory = str(directory_path)
         if loader == config.cfg.loaders.vanilla:
             mcl.install.install_minecraft_version(
                 version, directory, callback=callback
             )
             return version
+        mcl.install.install_minecraft_version(
+            version, directory, callback=callback
+        )
+        java = self.java_executable(directory_path, version)
         return mcl.mod_loader.get_mod_loader(loader).install(
             version,
             directory,
             loader_version=loader_version,
             callback=callback,
+            java=java,
         )
 
     def _update_options_resourcepacks(self, profile: str) -> None:
@@ -335,6 +362,18 @@ class MinecraftService:
             config.cfg.java.prefer_ipv6_addresses_arg,
         ]
 
+    @staticmethod
+    def _hidden_console() -> dict:
+        """Return options that keep the Windows console hidden on launch."""
+        if sys.platform != "win32":
+            return {}
+        return {
+            "creationflags": subprocess.CREATE_NO_WINDOW,
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+
     def launch(self, profile: str, install_id: str, user: dict) -> None:
         """Launch Minecraft."""
         self._update_options_resourcepacks(profile)
@@ -348,4 +387,6 @@ class MinecraftService:
         command = mcl.command.get_minecraft_command(
             install_id, str(directory), options
         )
-        subprocess.run(command, check=False, cwd=directory)
+        subprocess.run(
+            command, check=False, cwd=directory, **self._hidden_console()
+        )

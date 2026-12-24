@@ -21,6 +21,7 @@ from modules.utils import run_async  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
     from modules.minecraft_service import MinecraftService
 
@@ -243,12 +244,8 @@ class ModpackDialog(_ModrinthSearchBase):
         mrpack_path = self.modrinth.download_modpack_version(
             version_id, directory
         )
-        minecraft_version = None
         try:
             profile_dir = str(directory)
-            mcl.mrpack.install_mrpack(
-                mrpack_path, profile_dir, profile_dir, callback
-            )
             index = self.modrinth.read_modpack_index(mrpack_path)
             dependencies = index.get(config.cfg.mrpack.dependencies, {})
             minecraft_version = dependencies.get(
@@ -262,9 +259,25 @@ class ModpackDialog(_ModrinthSearchBase):
                 ),
                 config.cfg.loaders.vanilla,
             )
+            mcl.mrpack.install_mrpack(
+                mrpack_path,
+                profile_dir,
+                profile_dir,
+                callback,
+                {
+                    config.cfg.mrpack.skip_dependencies_key: True,
+                },
+            )
             self.service.profiles.set_loader(safe_name, detected_loader)
             if minecraft_version:
                 self.service.profiles.set_version(safe_name, minecraft_version)
+                self._install_dependencies(
+                    directory,
+                    minecraft_version,
+                    detected_loader,
+                    dependencies,
+                    callback,
+                )
             if icon_url:
                 with contextlib.suppress(Exception):
                     icon = self.modrinth.fetch(icon_url)
@@ -274,6 +287,37 @@ class ModpackDialog(_ModrinthSearchBase):
             if mrpack_path.exists():
                 mrpack_path.unlink()
         return safe_name, minecraft_version
+
+    def _install_dependencies(
+        self,
+        directory: Path,
+        minecraft_version: str,
+        loader: str,
+        dependencies: dict,
+        callback: dict,
+    ) -> None:
+        """Install the Minecraft version and loader of a modpack."""
+        profile_dir = str(directory)
+        mcl.install.install_minecraft_version(
+            minecraft_version, profile_dir, callback=callback
+        )
+        if loader == config.cfg.loaders.vanilla:
+            return
+        java = self.service.java_executable(directory, minecraft_version)
+        mcl.mod_loader.get_mod_loader(loader).install(
+            minecraft_version,
+            profile_dir,
+            loader_version=self._loader_version(loader, dependencies),
+            callback=callback,
+            java=java,
+        )
+
+    def _loader_version(self, loader: str, dependencies: dict) -> str | None:
+        """Return the loader version pinned in the modpack dependencies."""
+        for key, value in config.cfg.mrpack.loaders.items():
+            if value == loader:
+                return dependencies.get(key)
+        return None
 
     def _created(
         self, result: tuple[str, str | None] | None, error: Exception | None
