@@ -9,7 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import config, i18n  # noqa: E402
 from modules.app_info import AppInfo  # noqa: E402
@@ -45,6 +45,9 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self.on_changed = on_changed
         self.settings = settings
+        self._syncing_scale = False
+        self._scale_source: int | None = None
+        self._pending_scale = responsive.scale
         self.group = Adw.PreferencesGroup(title=i18n.cfg.general)
         self.row = Adw.ActionRow(title=i18n.cfg.language)
         self.row.set_subtitle(i18n.cfg.select_language)
@@ -77,7 +80,10 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.scale.set_draw_value(False)
         self.scale.set_valign(Gtk.Align.CENTER)
         self.scale.set_value(responsive.scale)
-        self.scale_value = Gtk.Label(label=self._scale_label())
+        self.scale_value = Gtk.Label(
+            label=self._scale_label(responsive.scale),
+            width_chars=config.cfg.layout.scale_label_width,
+        )
         scale_box = Gtk.Box(
             spacing=config.cfg.layout.row_spacing,
             valign=Gtk.Align.CENTER,
@@ -87,6 +93,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.scale_row.add_suffix(scale_box)
         self.scale.connect("value-changed", self._on_scale_changed)
         self.group.add(self.scale_row)
+        self.connect("close-request", self._on_close)
 
         self.java_group = Adw.PreferencesGroup(title=i18n.cfg.java)
         self.ipv6_row = Adw.ActionRow(title=i18n.cfg.use_ipv6)
@@ -182,17 +189,44 @@ class SettingsDialog(Adw.PreferencesWindow):
             manager.set_locale(code)
         self.on_changed()
 
-    def _scale_label(self) -> str:
-        """Format the scale slider value as a percentage."""
-        return f"{round(responsive.scale * 100)}%"
+    def _scale_label(self, value: float) -> str:
+        """Format a scale value as a percentage."""
+        return f"{round(value * 100)}%"
 
     def _on_scale_changed(self, slider: Gtk.Scale) -> None:
-        """Apply and persist the selected UI scale."""
-        value = round(slider.get_value(), 2)
-        responsive.set_scale(value)
-        self.scale_value.set_label(self._scale_label())
+        """Snap the slider step and schedule applying the scale."""
+        if self._syncing_scale:
+            return
+        value = responsive.snap(slider.get_value())
+        if abs(value - slider.get_value()) > 1e-6:
+            self._syncing_scale = True
+            slider.set_value(value)
+            self._syncing_scale = False
+        self._pending_scale = value
+        self.scale_value.set_label(self._scale_label(value))
+        if self._scale_source is not None:
+            GLib.source_remove(self._scale_source)
+        self._scale_source = GLib.timeout_add(
+            config.cfg.responsive.apply_delay, self._apply_scale
+        )
+
+    def _apply_scale(self) -> bool:
+        """Apply and persist the pending scale after the slider settles."""
+        self._scale_source = None
+        responsive.set_scale(self._pending_scale)
         if self.settings:
-            self.settings.set(config.cfg.settings.ui_scale_key, value)
+            self.settings.set(
+                config.cfg.settings.ui_scale_key, self._pending_scale
+            )
+        return False
+
+    def _on_close(self, *_args) -> bool:
+        """Flush a pending scale before closing the window."""
+        if self._scale_source is not None:
+            GLib.source_remove(self._scale_source)
+            self._scale_source = None
+        self._apply_scale()
+        return False
 
     def _on_ipv6_toggled(self, switch: Gtk.Switch, _param) -> None:
         """Persist the IPv6 preference."""

@@ -20,7 +20,8 @@ class Responsive:
     def __init__(self):
         self.min_scale = float(config.cfg.responsive.min_scale)
         self.max_scale = float(config.cfg.responsive.max_scale)
-        self.scale = float(config.cfg.responsive.default_scale)
+        self.step = float(config.cfg.responsive.step)
+        self.scale = self.snap(float(config.cfg.responsive.default_scale))
         self._provider = Gtk.CssProvider()
         self._installed = False
         self._targets: list[tuple[weakref.ReferenceType, dict[str, float]]] = []
@@ -30,7 +31,12 @@ class Responsive:
         saved = settings.get(config.cfg.settings.ui_scale_key)
         if saved is not None:
             with contextlib.suppress(TypeError, ValueError):
-                self.scale = self._clamp(float(saved))
+                self.scale = self.snap(float(saved))
+
+    def snap(self, value: float) -> float:
+        """Snap a scale value to the configured step and limits."""
+        snapped = round(round(float(value) / self.step) * self.step, 4)
+        return self._clamp(snapped)
 
     def install(self) -> None:
         """Install the font-size provider for the active scale."""
@@ -45,7 +51,7 @@ class Responsive:
 
     def set_scale(self, scale: float) -> None:
         """Apply a new scale to typography and bound widget metrics."""
-        scale = self._clamp(float(scale))
+        scale = self.snap(scale)
         if abs(scale - self.scale) < 1e-6:
             return
         self.scale = scale
