@@ -5,19 +5,28 @@
 <img src="https://img.shields.io/badge/Python-blue?style=for-the-badge&logo=python&logoColor=white" alt="Badge">
 <img src="https://img.shields.io/badge/Ruff-FFC131?style=for-the-badge&logo=ruff&logoColor=white" alt="Badge">
 <img src="https://img.shields.io/badge/Uv-FFC131?style=for-the-badge&logo=astral&logoColor=white" alt="Badge">
+
+<p align="center">
+<img style="width:100px;" src="ico/x256.png" alt="LumintoML">
 </p>
 
 🐍 LumintoML (Luminto Minecraft Launcher) - Just a simple Minecraft launcher, written for Linux using Python and GTK4.
 
-## <img src="https://img.icons8.com/color/48/000000/debian.png" width="24"/> <img src="https://img.icons8.com/color/48/000000/ubuntu.png" width="24"/> Debian, Ubuntu
+## Installation
 
-APT repository for Debian and Ubuntu:
+### <img src="https://img.icons8.com/color/48/000000/debian.png" width="24"/> <img src="https://img.icons8.com/color/48/000000/ubuntu.png" width="24"/> Debian, Ubuntu
+
+- APT repository for Debian and Ubuntu:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/trassert/LumintoML/main/install.sh | sudo sh
 ```
 
-Updates are installed with `sudo apt upgrade`.
+- Or get `.deb` from [Releases](https://github.com/trassert/LumintoML/releases)
+
+### <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/windows-11.png" width="24"/> Windows
+
+- Get `.exe` from [Releases](https://github.com/trassert/LumintoML/releases)
 
 ### Supported features:
 - [x] Profiles - allows you to easily manage multiple installations of Minecraft at once.
