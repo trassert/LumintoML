@@ -65,6 +65,8 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.busy = False
         self.installed_ids: set[str] = set()
         self.loader_version: str | None = None
+        self._resolve_key: tuple | None = None
+        self._resolved: tuple[str | None, str | None] = (None, None)
         self._compatibility_key: tuple | None = None
         self._sidebar_pinned = True
         self.settings_dialog: SettingsDialog | None = None
@@ -437,15 +439,24 @@ class LauncherWindow(Adw.ApplicationWindow):
             else None
         )
 
-        install_id = None
-        self.loader_version = None
-        if version:
-            try:
-                install_id, self.loader_version = self.service.resolve(
-                    profile, self.page.loader, version
+        loader = self.page.loader
+        key = (
+            profile,
+            loader,
+            version,
+            frozenset(self.installed_ids),
+        )
+        if key != self._resolve_key:
+            self._resolve_key = key
+            self._resolved = (None, None)
+            if profile and version:
+                run_async(
+                    lambda: self.service.resolve(profile, loader, version),
+                    lambda result, error: self._store_resolved(
+                        key, result, error
+                    ),
                 )
-            except Exception:
-                install_id = None
+        install_id, self.loader_version = self._resolved
         ready = bool(install_id) and install_id in self.installed_ids
 
         title = profile or config.cfg.app.name
@@ -475,6 +486,18 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.actions.play.set_sensitive(ready and not self.busy)
         self.page.switcher.set_sensitive(not self.busy)
         self.page.version_row.set_sensitive(bool(version) and not self.busy)
+
+    def _store_resolved(
+        self,
+        key: tuple,
+        result: tuple[str, str] | None,
+        error: Exception | None,
+    ) -> None:
+        """Apply resolved install info if the selection is still current."""
+        if key != self._resolve_key:
+            return
+        self._resolved = result if result and not error else (None, None)
+        self.refresh_state()
 
     def _check_compatibility(
         self,
